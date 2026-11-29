@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /founders
+Disallow: /api/
+Sitemap: https://www.anotherdimension.tech/sitemap.xml

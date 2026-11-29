@@ -1,0 +1,22 @@
+{
+  // Free tier: Workers + static assets + D1. No paid features.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "anotherdimension-web",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "adt",
+      // Filled in after `npx wrangler d1 create adt`.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "observability": { "enabled": true }
+}
