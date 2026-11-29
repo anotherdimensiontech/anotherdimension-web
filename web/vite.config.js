@@ -7,7 +7,7 @@ export default defineConfig({
   build: {
     target: 'es2020',
     rollupOptions: {
-      input: { main: resolve(__dirname, 'index.html'), privacy: resolve(__dirname, 'privacy.html'), founders: resolve(__dirname, 'founders/index.html') },
+      input: { main: resolve(__dirname, 'index.html'), privacy: resolve(__dirname, 'privacy.html'), terms: resolve(__dirname, 'terms.html'), founders: resolve(__dirname, 'founders/index.html') },
     },
   },
 });

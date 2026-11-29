@@ -6,7 +6,7 @@ export const FORMS = ['hero', 'nebula', 'drift', 'seven', 'portals', 'glass', 'l
 // Per-formation shader modes. A: led, eq, highlight groups (k), spin. B: hero idle, dim, glow, 0.
 export const MODES = {
   hero: [[0, 0, 0, 0], [1, 0, 1, 0]],
-  nebula: [[0, 0, 0, 1], [0, 0, 1.1, 0]],
+  nebula: [[0, 0, 0, 1], [0, 0.62, 0.8, 0]],
   drift: [[0, 0, 0, 1], [0, 0.6, 0.8, 0]],
   seven: [[0, 0, 7, 1], [0, 0, 1.1, 0]],
   portals: [[0, 0, 3, 1], [0, 0, 1.2, 0]],
@@ -84,8 +84,8 @@ export function buildFormation(name, N, hero, view, aux) {
       const u = r(), v = r();
       const x = view.cx + (u - 0.5) * view.hw * 2.3;
       const y = view.cy + (v - 0.5) * view.hh * 2.3;
-      const z = (deep ? -5 : -1.5) - r() * (deep ? 8 : 6);
-      set(i, x, y, z, (deep ? 0.02 : 0.025) + Math.pow(r(), 6) * (deep ? 0.08 : 0.12));
+      const z = (deep ? -5 : -3) - r() * (deep ? 8 : 8);
+      set(i, x, y, z, (deep ? 0.02 : 0.016) + Math.pow(r(), 8) * (deep ? 0.08 : 0.08));
     }
     return { pos, size, center: [view.cx, view.cy, -4], R: view.hw };
   }

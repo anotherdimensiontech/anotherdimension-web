@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import Lenis from 'lenis';
 import { gsap, ScrollTrigger, splitReveal, scrubWords, scrambleLabels, reveals, lazyVideos, marquees, magnetic, cursor } from './motion.js';
 import AccessForm from './AccessForm.jsx';
 import { MODES, WORLD_TINTS } from './scene/formations.js';
+import { createDeepHouse } from './audio/deepHouse.js';
+import { Icon } from './icons.jsx';
 import {
-  NAV, CHAPTERS, PILLARS, DOMAINS, DIMENSIONS, WORLDS, FNB, FNB_MEDIA, TECH, TECH_MEDIA, WORK, SEASON, FOUNDERS, LEGAL_NAME, EMAILS, SITE,
+  NAV, CHAPTERS, SOCIALS, PILLARS, DOMAINS, DIMENSIONS, WORLDS, FNB, FNB_MEDIA, TECH, TECH_MEDIA, WORK, SEASON, FOUNDERS, LEGAL_NAME, EMAILS, SITE,
 } from './content.js';
 
 const BASE = import.meta.env.BASE_URL;
@@ -24,7 +26,20 @@ const Wordmark = ({ className = '' }) => (
 const Tagline = ({ className = '' }) => (
   <p className={`tagline ${className}`}><span>DISCOVER</span> <span>THE</span> <span>PERSPECTIVE</span></p>
 );
-const Chars = ({ text }) => text.split('').map((c, i) => <span key={i} className="ch" style={{ '--i': i }}>{c === ' ' ? ' ' : c}</span>);
+const Chars = ({ text }) => {
+  let i = 0;
+  const words = text.split(' ');
+  return words.map((word, w) => (
+    <Fragment key={w}>
+      <span className="wd">{word.split('').map((c) => <span key={i} className="ch" style={{ '--i': i++ }}>{c}</span>)}</span>
+      {w < words.length - 1 ? ' ' : null}
+    </Fragment>
+  ));
+};
+
+// one shared music engine, created on the first click that asks for sound
+let music = null;
+const getMusic = () => (music ||= createDeepHouse());
 
 function Clip({ name, label, className = '', cursorLabel = 'Play' }) {
   return (
@@ -41,7 +56,7 @@ function Eyebrow({ no, children }) {
 }
 
 // ------------------------------------------------------------------ chrome
-function Preloader({ done }) {
+function Preloader({ done, entered, onEnter }) {
   const [n, setN] = useState(0);
   useEffect(() => {
     if (done) { setN(100); return undefined; }
@@ -49,17 +64,23 @@ function Preloader({ done }) {
     return () => clearInterval(id);
   }, [done]);
   return (
-    <div className={`preloader ${done ? 'is-done' : ''}`} aria-hidden="true">
+    <div className={`preloader ${done ? 'is-ready' : ''} ${entered ? 'is-done' : ''}`} role="dialog" aria-label="Enter the site" aria-hidden={entered}>
       <div className="pl-inner">
         <Star className="pl-star" />
-        <p className="pl-count">{String(n).padStart(3, '0')}</p>
-        <p className="pl-label">Assembling another dimension</p>
+        <p className="pl-count" aria-hidden="true">{String(n).padStart(3, '0')}</p>
+        <p className="pl-label">{done ? 'Best with sound' : 'Assembling another dimension'}</p>
+        <div className="pl-enter">
+          <button type="button" className="btn btn-solid" onClick={() => onEnter(true)} disabled={!done}>
+            <span className="eq-bars" aria-hidden="true"><i /><i /><i /><i /></span>Enter with sound
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => onEnter(false)} disabled={!done}>Enter in silence</button>
+        </div>
       </div>
     </div>
   );
 }
 
-function Header() {
+function Header({ sound, onSound }) {
   const [open, setOpen] = useState(false);
   const [solid, setSolid] = useState(false);
   useEffect(() => {
@@ -78,6 +99,10 @@ function Header() {
         ))}
         <a href="#access" className="btn btn-ghost" data-magnetic onClick={() => setOpen(false)}>Request access</a>
       </nav>
+      <button type="button" className={`sound-btn ${sound ? 'on' : ''}`} onClick={onSound} aria-pressed={sound} aria-label={sound ? 'Turn sound off' : 'Turn sound on'} data-cursor={sound ? 'Mute' : 'Sound'}>
+        <span className="eq-bars" aria-hidden="true"><i /><i /><i /><i /></span>
+        <span className="sound-label">{sound ? 'Sound on' : 'Sound off'}</span>
+      </button>
       <button className="menu-btn" aria-expanded={open} aria-controls="site-nav" onClick={() => setOpen((o) => !o)}>
         <span /><span /><span className="sr-only">Menu</span>
       </button>
@@ -362,6 +387,7 @@ function House() {
               <p className="mono f-role">{f.role} · {f.lens}</p>
               <h3>{f.name}</h3>
               <p>{f.body}</p>
+              <a className="f-social" href={f.social[2]} aria-label={`${f.name} on ${f.social[1]}`} data-cursor={f.social[1]}><Icon name={f.social[0]} /><span>{f.social[1]}</span></a>
             </article>
           ))}
         </div>
@@ -391,9 +417,17 @@ function Footer() {
         <div className="footer-cols">
           <div><p className="eyebrow">Write to us</p><a href={`mailto:${EMAILS.nonidh}`}>{EMAILS.nonidh}</a><a href={`mailto:${EMAILS.manpreet}`}>{EMAILS.manpreet}</a></div>
           <div><p className="eyebrow">Find us</p><a href={`https://${SITE}`}>{SITE}</a><span>New Delhi, India</span></div>
+          <div><p className="eyebrow">Follow</p>
+            <ul className="socials">
+              {SOCIALS.map(([k, label, href]) => <li key={k}><a href={href} aria-label={label} data-cursor={label}><Icon name={k} /></a></li>)}
+            </ul>
+          </div>
         </div>
       </div>
-      <div className="footer-legal"><span>© 2026 {LEGAL_NAME}. All rights reserved.</span><a href="/privacy">Privacy notice</a></div>
+      <div className="footer-legal">
+        <span>© 2026 {LEGAL_NAME}. All rights reserved.</span>
+        <span className="legal-links"><a href="/terms">Terms of use</a><a href="/privacy">Privacy notice</a></span>
+      </div>
     </footer>
   );
 }
@@ -403,6 +437,23 @@ export default function App() {
   const canvasRef = useRef(null);
   const rootRef = useRef(null);
   const [ready, setReady] = useState(false);
+  const [entered, setEntered] = useState(reduced);
+  const [sound, setSound] = useState(false);
+  const sceneRef = useRef(null);
+  const lenisRef = useRef(null);
+
+  const enter = (withSound) => {
+    setEntered(true);
+    lenisRef.current?.start();
+    document.documentElement.classList.remove('is-locked');
+    if (sceneRef.current && !reduced) gsap.to(sceneRef.current.uniforms.uIntro, { value: 1, duration: 4.2, ease: 'power2.inOut', delay: 0.4 });
+    if (withSound) { getMusic().start(); setSound(true); }
+  };
+  const toggleSound = () => {
+    const m = getMusic();
+    if (sound) m.setMuted(true); else m.start();
+    setSound(!sound);
+  };
 
   useEffect(() => {
     let scene, lenis, killCursor = () => {}, killVideos = () => {}, cancelled = false;
@@ -412,6 +463,9 @@ export default function App() {
     // smooth scroll + in-page links that travel through every chapter on the way
     if (!reduced) {
       lenis = new Lenis({ lerp: 0.09 });
+      lenisRef.current = lenis;
+      lenis.stop();
+      document.documentElement.classList.add('is-locked');
       lenis.on('scroll', ScrollTrigger.update);
       gsap.ticker.add((t) => lenis.raf(t * 1000));
       gsap.ticker.lagSmoothing(0);
@@ -475,9 +529,10 @@ export default function App() {
       .then((s) => {
         if (cancelled) { s.dispose(); return; }
         scene = s;
+        sceneRef.current = s;
         document.documentElement.classList.add('gl-ready');
         setReady(true);
-        if (!reduced) gsap.to(s.uniforms.uIntro, { value: 1, duration: 4.2, ease: 'power2.inOut', delay: 0.6 });
+        gsap.ticker.add(() => s.setBeat(music ? music.beat() : 0));
 
         const chapters = [...root.querySelectorAll('[data-chapter]')];
         const forms = chapters.map((el) => el.dataset.chapter);
@@ -532,9 +587,9 @@ export default function App() {
       <canvas ref={canvasRef} className="gl" aria-hidden="true" />
       <div className="gl-fallback" aria-hidden="true" />
       <div className="grain" aria-hidden="true" />
-      <Preloader done={ready} />
+      {!reduced && <Preloader done={ready} entered={entered} onEnter={enter} />}
       <a href="#perspective" className="skip">Skip to content</a>
-      <Header />
+      <Header sound={sound} onSound={toggleSound} />
       <Rail />
       <main ref={rootRef}>
         <Hero />

@@ -126,23 +126,35 @@ export const SEASON = [
   { month: 'June', title: 'The Festival', world: 'All three worlds', body: 'A boutique luxury music festival on Sohna Road, Gurugram.' },
 ];
 
+// Profile links are filled in once the accounts are live.
+export const SOCIALS = [
+  ['instagram', 'Instagram', '#'],
+  ['facebook', 'Facebook', '#'],
+  ['youtube', 'YouTube', '#'],
+  ['x', 'X', '#'],
+  ['linkedin', 'LinkedIn', '#'],
+];
+
 export const FOUNDERS = [
   {
     name: 'Manpreet Singh',
     role: 'Founder',
     lens: 'Build & Certify',
+    social: ['linkedin', 'LinkedIn', '#'],
     body: 'Twenty-eight years engineering AV and infrastructure for national landmarks, government, defence, universities and global brands. AVIXA CTS.',
   },
   {
     name: 'Nonidh Singh',
     role: 'Co-Founder',
     lens: 'Access & Experience',
+    social: ['instagram', 'Instagram', '#'],
     body: 'Nightlife-native. Artists, venues, guestlists, and the people who make a room worth being in.',
   },
   {
     name: 'Vaibhav Mittal',
     role: 'AI Consulting Partner',
     lens: 'Story & Intelligence',
+    social: ['linkedin', 'LinkedIn', '#'],
     body: 'Twenty-five years across design, experiential events and generative AI. Founder of WLB India.',
   },
 ];

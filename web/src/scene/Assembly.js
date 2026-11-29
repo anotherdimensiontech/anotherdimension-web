@@ -9,6 +9,8 @@ import { FORMS, MODES, TINTS, WORLD_TINTS, buildFormation } from './formations.j
 
 const ART_W = 1213, ART_H = 605, S = 12 / ART_W;
 const FACE_X0 = 905, FACE_Y0 = 30, CELL = 5;
+// The hero sits a little lower so the top of the head is never cropped.
+const HERO_DY = -0.75, HERO_TOP = 2.75 + HERO_DY;
 const toWorld = (x, y) => [(x - ART_W / 2) * S, -(y - ART_H / 2) * S];
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -86,7 +88,8 @@ const vert = /* glsl */ `
   attribute float aDelay;
   attribute float aKind;
   attribute vec2 aEq;
-  uniform float uTime, uIntro, uMorph, uActive;
+  uniform float uTime, uIntro, uMorph, uActive, uBeat;
+  uniform vec4 uTrail[8];
   uniform vec4 uModeA0, uModeA1, uModeB0, uModeB1, uTint0, uTint1;
   uniform vec3 uCenter0, uCenter1;
   uniform float uR0, uR1, uPulse;
@@ -150,7 +153,17 @@ const vert = /* glsl */ `
     p = mix(aStart, p, ei);
     p.y += sin(3.14159 * ei) * (0.6 + aRand.y * 0.8) * (1.0 - aKind * 0.4) * (1.0 - step(0.999, uIntro));
 
-    float sz = mix(aSFrom, aSTo, e);
+    // the cursor parts the cubes; they drift back as its trail fades
+    float push = 0.0;
+    for (int k = 0; k < 8; k++) {
+      vec4 tr = uTrail[k];
+      vec3 d = p - tr.xyz;
+      float f = tr.w * exp(-dot(d.xy, d.xy) / 0.5);
+      p += normalize(d + vec3(0.0001, 0.0001, 0.0)) * f * 0.6 + vec3(0.0, 0.0, f * 1.1);
+      push += f;
+    }
+
+    float sz = mix(aSFrom, aSTo, e) * (1.0 + uBeat * 0.12);
     float hk = mA.z > 0.5 ? (e < 0.5 ? uModeA0.z : uModeA1.z) : 0.0;
     float hw = hiW(hk);
     float bright = 1.0;
@@ -159,7 +172,8 @@ const vert = /* glsl */ `
 
     float spin = (1.0 - ei) * 7.0 * (aRand.x - 0.5) + fly * 4.0 * (aRand.y - 0.5)
                + wave * (uTime * 0.25 * (aRand.y - 0.5) + aRand.z * 6.28)
-               + (1.0 - mB.x) * (1.0 - mA.x) * (1.0 - mA.y) * uTime * 0.3 * (aRand.z - 0.5);
+               + (1.0 - mB.x) * (1.0 - mA.x) * (1.0 - mA.y) * uTime * 0.3 * (aRand.z - 0.5)
+               + min(push, 1.5) * 3.0 * (aRand.x - 0.5);
     mat3 R = rotAxis(aRand - 0.5 + vec3(0.001), spin);
     vec3 local = R * (position * sz);
     vec4 world = modelMatrix * vec4(p + local, 1.0);
@@ -173,7 +187,7 @@ const vert = /* glsl */ `
     vec3 led = ledColor(e < 0.5 ? a0 : a1, e < 0.5 ? uCenter0 : uCenter1, e < 0.5 ? uR0 : uR1);
     c = mix(c, led, mA.x);
     vColor = c * bright * mix(1.0, 0.45, mB.y);
-    vGlow = mB.z;
+    vGlow = mB.z * (1.0 + uBeat * 0.22 + min(push, 1.0) * 0.35);
     vNormal = normalize(mat3(modelMatrix) * (R * normal));
     vLocal = position;
     vView = normalize(cameraPosition - world.xyz);
@@ -221,7 +235,7 @@ export async function createAssembly(canvas, { reducedMotion = false, faceUrl } 
   const aStart = new Float32Array(N * 3), aColor = new Float32Array(N * 3), aRand = new Float32Array(N * 3);
   const aIndex = new Float32Array(N), aDelay = new Float32Array(N), aKind = new Float32Array(N);
   cubes.forEach((c, i) => {
-    hero.pos.set([c.x, c.y, c.z], i * 3);
+    hero.pos.set([c.x, c.y + HERO_DY, c.z], i * 3);
     hero.size[i] = c.size;
     let sx, sy, sz;
     if (c.kind === 1) {
@@ -229,7 +243,7 @@ export async function createAssembly(canvas, { reducedMotion = false, faceUrl } 
       [sx, sy] = toWorld(px, waveY(px) + (rand() - 0.5) * 2 * waveHalf(px));
       sz = (rand() - 0.5) * 2.5;
     } else { sx = c.x - 3 - rand() * 4; sy = c.y + (rand() - 0.5) * 2; sz = c.z + (rand() - 0.5) * 3; }
-    aStart.set([sx, sy, sz], i * 3);
+    aStart.set([sx, sy + HERO_DY, sz], i * 3);
     aColor.set(c.c, i * 3);
     aRand.set([rand(), rand(), rand()], i * 3);
     aIndex[i] = i;
@@ -266,7 +280,8 @@ export async function createAssembly(canvas, { reducedMotion = false, faceUrl } 
     uModeB0: { value: v4(MODES.hero[1]) }, uModeB1: { value: v4(MODES.hero[1]) },
     uTint0: { value: v4(TINTS.hero) }, uTint1: { value: v4(TINTS.hero) },
     uCenter0: { value: new THREE.Vector3() }, uCenter1: { value: new THREE.Vector3() },
-    uR0: { value: 1 }, uR1: { value: 1 }, uFade: { value: 1 },
+    uR0: { value: 1 }, uR1: { value: 1 }, uFade: { value: 1 }, uBeat: { value: 0 },
+    uTrail: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -99, 0)) },
   };
   // intro delay lives in its own attribute
   const vertexShader = vert.replace('attribute float aDelay;', 'attribute float aDelay;\n  attribute float aIntroDelay;').replace('uIntro * 1.7 - aDelay * 0.7', 'uIntro * 1.7 - aIntroDelay * 0.7');
@@ -295,7 +310,7 @@ export async function createAssembly(canvas, { reducedMotion = false, faceUrl } 
     const fitW = view.narrow ? 7.4 : 13.6;
     view.cx = view.narrow ? 2.6 : 0.2;
     view.cy = view.narrow ? -0.4 : -1.05;
-    view.dist = Math.max(fitW / (2 * halfTan * camera.aspect), 7 / (2 * halfTan));
+    view.dist = Math.max(fitW / (2 * halfTan * camera.aspect), 7 / (2 * halfTan), view.narrow ? 0 : (HERO_TOP - view.cy + 0.5) / halfTan);
     view.hh = view.dist * halfTan;
     view.hw = view.hh * camera.aspect;
     camera.updateProjectionMatrix();
@@ -332,7 +347,31 @@ export async function createAssembly(canvas, { reducedMotion = false, faceUrl } 
   resize();
   window.addEventListener('resize', resize);
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
-  const onMove = (e) => { pointer.tx = (e.clientX / window.innerWidth) * 2 - 1; pointer.ty = (e.clientY / window.innerHeight) * 2 - 1; };
+  const onMove = (e) => { pointer.tx = (e.clientX / window.innerWidth) * 2 - 1; pointer.ty = (e.clientY / window.innerHeight) * 2 - 1; pointer.moved = true; };
+  // cursor trail in the cubes' own space
+  const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.3), hit = new THREE.Vector3(), ndc = new THREE.Vector2();
+  const trail = Array.from({ length: 8 }, () => ({ p: new THREE.Vector3(0, 0, -99), life: 0 }));
+  let trailHead = 0;
+  const lastHit = new THREE.Vector3(0, 0, -99);
+  function updateTrail(dt) {
+    if (pointer.moved) {
+      pointer.moved = false;
+      ndc.set(pointer.tx, -pointer.ty);
+      ray.setFromCamera(ndc, camera);
+      if (ray.ray.intersectPlane(plane, hit)) {
+        mesh.worldToLocal(hit);
+        if (hit.distanceTo(lastHit) > 0.25) {
+          trailHead = (trailHead + 1) % trail.length;
+          trail[trailHead].p.copy(hit); trail[trailHead].life = 1;
+          lastHit.copy(hit);
+        }
+      }
+    }
+    trail.forEach((t, k) => {
+      t.life = Math.max(0, t.life - dt / 1.1);
+      uniforms.uTrail.value[k].set(t.p.x, t.p.y, t.p.z, t.life * t.life);
+    });
+  }
   if (!reducedMotion) window.addEventListener('pointermove', onMove, { passive: true });
 
   let last = performance.now(), raf = 0, running = true;
@@ -349,6 +388,8 @@ export async function createAssembly(canvas, { reducedMotion = false, faceUrl } 
     const heroOnly = state.from === 'hero' && state.to !== 'hero' ? 1 - uniforms.uMorph.value : state.to === 'hero' ? 1 : 0;
     mesh.rotation.y = pointer.x * 0.08 - 0.25 * smooth(0, 1, state.scroll) * heroOnly;
     mesh.rotation.x = pointer.y * 0.04;
+    if (!reducedMotion) updateTrail(dt);
+    uniforms.uBeat.value += ((state.beat || 0) - uniforms.uBeat.value) * 0.5;
     camera.position.set(view.cx + pointer.x * 0.35, view.cy - pointer.y * 0.2, view.dist);
     camera.lookAt(view.cx, view.cy, 0);
     composer.render();
@@ -368,6 +409,7 @@ export async function createAssembly(canvas, { reducedMotion = false, faceUrl } 
     setActive(v) { state.active = v; },
     setWorld(v) { state.world = v; applyWorldTint(); },
     setHeroScroll(v) { state.scroll = v; },
+    setBeat(v) { state.beat = v; },
     dispose() {
       running = false; cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize); window.removeEventListener('pointermove', onMove);

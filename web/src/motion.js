@@ -10,7 +10,7 @@ export { gsap, ScrollTrigger };
 /** Headings: characters rise out of a line mask. */
 export function splitReveal(root) {
   root.querySelectorAll('[data-split]').forEach((el) => {
-    const split = SplitText.create(el, { type: 'lines,chars', mask: 'lines', linesClass: 'sl' });
+    const split = SplitText.create(el, { type: 'lines,words,chars', mask: 'lines', linesClass: 'sl', wordsClass: 'sword' });
     gsap.from(split.chars, {
       yPercent: 115, rotate: 6, opacity: 0, duration: 1.1, ease: 'expo.out', stagger: { each: 0.018 },
       scrollTrigger: { trigger: el, start: 'top 85%', once: true },
