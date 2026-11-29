@@ -75,6 +75,7 @@ export function buildFormation(name, N, hero, view, aux) {
 
   if (name === 'hero') {
     pos.set(hero.pos); size.set(hero.size);
+    if (view.heroShift) for (let i = 0; i < N; i++) pos[i * 3 + 1] += view.heroShift;
     return { pos, size, center, R: 6 };
   }
 

@@ -4,6 +4,7 @@ import { gsap, ScrollTrigger, splitReveal, scrubWords, scrambleLabels, reveals, 
 import AccessForm from './AccessForm.jsx';
 import { MODES, WORLD_TINTS } from './scene/formations.js';
 import { createDeepHouse } from './audio/deepHouse.js';
+import { createLoopPlayer, prefetchLoop } from './audio/loopPlayer.js';
 import { Icon } from './icons.jsx';
 import { track, trackChapter, trackView } from './analytics.js';
 import {
@@ -40,7 +41,9 @@ const Chars = ({ text }) => {
 
 // one shared music engine, created on the first click that asks for sound
 let music = null;
-const getMusic = () => (music ||= createDeepHouse());
+const isPhone = () => window.matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+const LOOP_URL = `${import.meta.env.BASE_URL}audio/deep-house-loop.m4a`;
+const getMusic = () => (music ||= isPhone() ? createLoopPlayer(LOOP_URL) : createDeepHouse());
 
 function Clip({ name, label, className = '', cursorLabel = 'Play' }) {
   return (
@@ -552,6 +555,7 @@ export default function App() {
         if (cancelled) { s.dispose(); return; }
         scene = s;
         sceneRef.current = s;
+        if (isPhone()) prefetchLoop(LOOP_URL).catch(() => {});
         document.documentElement.classList.add('gl-ready');
         setReady(true);
         gsap.ticker.add(() => s.setBeat(music ? music.beat() : 0));
@@ -614,6 +618,12 @@ export default function App() {
       {!reduced && <Preloader done={ready} entered={entered} onEnter={enter} />}
       <a href="#perspective" className="skip">Skip to content</a>
       <Header sound={sound} onSound={toggleSound} />
+      {entered && (
+        <button type="button" className={`sound-fab ${sound ? 'on' : ''}`} onClick={toggleSound} aria-pressed={sound} aria-label={sound ? 'Turn sound off' : 'Turn sound on'}>
+          <span className="eq-bars" aria-hidden="true"><i /><i /><i /><i /></span>
+          <span>{sound ? 'Sound on' : 'Sound off'}</span>
+        </button>
+      )}
       <Rail />
       <main ref={rootRef}>
         <Hero />

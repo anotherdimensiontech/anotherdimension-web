@@ -313,6 +313,8 @@ export async function createAssembly(canvas, { reducedMotion = false, faceUrl } 
     view.dist = Math.max(fitW / (2 * halfTan * camera.aspect), 7 / (2 * halfTan), view.narrow ? 0 : (HERO_TOP - view.cy + 0.5) / halfTan);
     view.hh = view.dist * halfTan;
     view.hw = view.hh * camera.aspect;
+    // phones: the top of the head sits 10% below the top of the screen, clear of the title below
+    view.heroShift = view.narrow ? view.cy + 0.8 * view.hh - HERO_TOP : 0;
     camera.updateProjectionMatrix();
     built = {};
     aux.eq.fill(0);

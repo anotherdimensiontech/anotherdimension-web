@@ -19,9 +19,12 @@ const BASS = [[3, 0, 0.2], [6, 0, 0.14], [10, 7, 0.16], [14, 12, 0.12]]; // [ste
 const STABS_A = [3, 10];
 const STABS_B = [6, 13];
 
-export function createDeepHouse() {
+export const LOOP_BARS = 32;
+export const LOOP_SECONDS = LOOP_BARS * 16 * STEP; // 64 s
+
+export function createDeepHouse({ context } = {}) {
   const AC = window.AudioContext || window.webkitAudioContext;
-  const ctx = new AC();
+  const ctx = context || new AC();
   const out = ctx.createGain(); out.gain.value = 0;
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -14; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.2;
@@ -144,6 +147,11 @@ export function createDeepHouse() {
   }
 
   return {
+    /** Offline rendering: schedule `steps` 16th notes from `fromStep` at full volume. */
+    scheduleOffline(fromStep, steps) {
+      out.gain.value = 0.6;
+      for (let i = 0; i < steps; i++) schedule(i * STEP + 0.02, fromStep + i);
+    },
     /** Must be called from a click or key press. Resolves to the context state ('running' when audible). */
     async start() {
       // unlock: some browsers only open audio for a sound started inside the click itself
@@ -175,4 +183,28 @@ export function createDeepHouse() {
       return lastK < 0 ? 0 : Math.exp(-(now - lastK) * 9) * Math.min(1, out.gain.value / 0.6);
     },
   };
+}
+
+/**
+ * Renders one seamless 64-second loop of the groove (the second pass, without the intro).
+ * The reverb and delay tail is folded back onto the start, so the loop joins without a gap.
+ */
+export async function renderLoop(sampleRate = 48000, tail = 5) {
+  const total = Math.ceil((LOOP_SECONDS + tail) * sampleRate);
+  const ctx = new OfflineAudioContext(2, total, sampleRate);
+  createDeepHouse({ context: ctx }).scheduleOffline(LOOP_BARS * 16, LOOP_BARS * 16);
+  const buf = await ctx.startRendering();
+  const n = Math.round(LOOP_SECONDS * sampleRate);
+  const chans = [0, 1].map((c) => {
+    const d = buf.getChannelData(c);
+    const out = new Float32Array(n);
+    out.set(d.subarray(0, n));
+    for (let i = n; i < d.length; i++) out[i - n] += d[i];
+    return out;
+  });
+  let peak = 0;
+  for (const ch of chans) for (let i = 0; i < ch.length; i++) peak = Math.max(peak, Math.abs(ch[i]));
+  const g = peak > 0.89 ? 0.89 / peak : 1; // keep 1 dB of headroom
+  if (g !== 1) for (const ch of chans) for (let i = 0; i < ch.length; i++) ch[i] *= g;
+  return { sampleRate, seconds: LOOP_SECONDS, left: chans[0], right: chans[1] };
 }
