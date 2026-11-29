@@ -442,22 +442,28 @@ export default function App() {
   const sceneRef = useRef(null);
   const lenisRef = useRef(null);
 
+  const startMusic = () => {
+    try {
+      getMusic().start().then((state) => { if (state !== 'running') setSound(false); });
+      setSound(true);
+    } catch { setSound(false); }
+  };
   const enter = (withSound) => {
     setEntered(true);
+    document.documentElement.classList.add('is-entered');
     lenisRef.current?.start();
     document.documentElement.classList.remove('is-locked');
     if (sceneRef.current && !reduced) gsap.to(sceneRef.current.uniforms.uIntro, { value: 1, duration: 4.2, ease: 'power2.inOut', delay: 0.4 });
-    if (withSound) { getMusic().start(); setSound(true); }
+    if (withSound) startMusic();
   };
   const toggleSound = () => {
-    const m = getMusic();
-    if (sound) m.setMuted(true); else m.start();
-    setSound(!sound);
+    if (sound) { music?.setMuted(true); setSound(false); } else startMusic();
   };
 
   useEffect(() => {
     let scene, lenis, killCursor = () => {}, killVideos = () => {}, cancelled = false;
     const root = rootRef.current;
+    if (reduced) document.documentElement.classList.add('is-entered');
     const ctx = gsap.context(() => {}, root);
 
     // smooth scroll + in-page links that travel through every chapter on the way

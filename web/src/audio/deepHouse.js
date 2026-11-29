@@ -144,12 +144,16 @@ export function createDeepHouse() {
   }
 
   return {
+    /** Must be called from a click or key press. Resolves to the context state ('running' when audible). */
     async start() {
-      await ctx.resume();
+      // unlock: some browsers only open audio for a sound started inside the click itself
+      const unlock = ctx.createBufferSource(); unlock.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); unlock.connect(ctx.destination); unlock.start(0);
+      try { await ctx.resume(); } catch { /* reported below */ }
       if (!started) { started = true; next = ctx.currentTime + 0.1; timer = setInterval(tick, 25); }
       out.gain.cancelScheduledValues(ctx.currentTime);
       out.gain.setValueAtTime(Math.max(out.gain.value, 0.0001), ctx.currentTime);
-      out.gain.exponentialRampToValueAtTime(0.6, ctx.currentTime + 3);
+      out.gain.exponentialRampToValueAtTime(0.6, ctx.currentTime + 2);
+      return ctx.state;
     },
     setMuted(m) {
       const t = ctx.currentTime;

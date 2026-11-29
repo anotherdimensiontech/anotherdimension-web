@@ -54,10 +54,13 @@ p, figure { margin: 0; }
 }
 @keyframes grain { 0% { transform: translate(0, 0); } 33% { transform: translate(-4%, 3%); } 66% { transform: translate(3%, -5%); } 100% { transform: translate(0, 0); } }
 
-.has-cursor, .has-cursor a, .has-cursor button { cursor: none; }
+/* The normal pointer is only replaced once the visitor is inside the site; the entry screen always keeps it. */
+.has-cursor.is-entered, .has-cursor.is-entered a, .has-cursor.is-entered button { cursor: none; }
 .has-cursor input, .has-cursor textarea, .has-cursor select { cursor: text; }
+html:not(.is-entered) .cursor { display: none; }
+.preloader, .preloader button { cursor: pointer; }
 .cursor {
-  position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none; width: 14px; height: 14px; margin: -7px 0 0 -7px;
+  position: fixed; left: 0; top: 0; z-index: 10000; pointer-events: none; width: 14px; height: 14px; margin: -7px 0 0 -7px;
   border: 1px solid rgba(242, 244, 250, 0.8); border-radius: 50%; display: grid; place-items: center;
   transition: width 0.35s var(--ease), height 0.35s var(--ease), margin 0.35s var(--ease), background 0.35s, border-color 0.35s; mix-blend-mode: difference;
 }
