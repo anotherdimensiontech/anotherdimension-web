@@ -4,6 +4,8 @@
   "name": "anotherdimension-web",
   "main": "worker/index.js",
   "compatibility_date": "2026-10-01",
+  // Database scripts are bundled as text so the Worker can prepare its own tables.
+  "rules": [{ "type": "Text", "globs": ["**/*.sql"], "fallthrough": true }],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
