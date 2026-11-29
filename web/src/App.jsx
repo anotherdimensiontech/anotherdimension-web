@@ -448,11 +448,17 @@ export default function App() {
       setSound(true);
     } catch { setSound(false); }
   };
+  const toTop = () => {
+    window.scrollTo(0, 0);
+    lenisRef.current?.scrollTo(0, { immediate: true, force: true });
+  };
   const enter = (withSound) => {
+    toTop();
     setEntered(true);
     document.documentElement.classList.add('is-entered');
     lenisRef.current?.start();
     document.documentElement.classList.remove('is-locked');
+    requestAnimationFrame(toTop);
     if (sceneRef.current && !reduced) gsap.to(sceneRef.current.uniforms.uIntro, { value: 1, duration: 4.2, ease: 'power2.inOut', delay: 0.4 });
     if (withSound) startMusic();
   };
@@ -463,6 +469,10 @@ export default function App() {
   useEffect(() => {
     let scene, lenis, killCursor = () => {}, killVideos = () => {}, cancelled = false;
     const root = rootRef.current;
+    // The site always opens on the hero: ignore the browser's remembered scroll position and any #section in the address.
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    window.scrollTo(0, 0);
     if (reduced) document.documentElement.classList.add('is-entered');
     const ctx = gsap.context(() => {}, root);
 
