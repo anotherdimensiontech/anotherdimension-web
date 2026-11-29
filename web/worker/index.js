@@ -1,4 +1,5 @@
 // anotherdimension.tech Worker: serves the static site and handles the access form.
+import { founderEmail, foundersApi, deniedPage } from './founders.js';
 // Free-tier only: Workers, static assets, D1, Turnstile. Optional Telegram ping (free).
 
 const MAX_BODY = 8 * 1024;
@@ -109,6 +110,24 @@ export default {
         console.error('inquiry failed', err);
         return json({ ok: false, error: 'Something went wrong on our side.' }, 500);
       }
+    }
+    // Founders' area: verified founder identity required for both the pages and the API.
+    if (url.pathname === '/founders' || url.pathname.startsWith('/founders/') || url.pathname.startsWith('/api/founders/')) {
+      const email = await founderEmail(request, env);
+      if (!email) return url.pathname.startsWith('/api/') ? json({ ok: false, error: 'Founders only.' }, 403) : deniedPage();
+      if (url.pathname.startsWith('/api/founders/')) {
+        try {
+          return await foundersApi(request, env, email);
+        } catch (err) {
+          console.error('founders api failed', err);
+          return json({ ok: false, error: 'Something went wrong.' }, 500);
+        }
+      }
+      const res = await env.ASSETS.fetch(request);
+      const out = new Response(res.body, res);
+      out.headers.set('cache-control', 'no-store');
+      out.headers.set('x-robots-tag', 'noindex, nofollow');
+      return out;
     }
     if (url.pathname.startsWith('/api/')) return json({ ok: false, error: 'Not found.' }, 404);
     return env.ASSETS.fetch(request);

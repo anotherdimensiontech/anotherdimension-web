@@ -229,8 +229,8 @@ export async function createCubeWave(canvas, { reducedMotion = false } = {}) {
   const group = new THREE.Group();
   scene.add(group);
 
-  const res = await fetch('/art/face.bin');
-  const bytes = new Uint8Array(await res.arrayBuffer());
+  const res = await fetch(`${import.meta.env.BASE_URL}art/face.json`);
+  const bytes = Uint8Array.from(atob((await res.json()).data), (c) => c.charCodeAt(0));
   const cubes = [...buildWave(rand, lowPower ? 0.6 : 1), ...buildFace(bytes, rand, lowPower ? 2 : 1)];
 
   // Start positions: face cubes enter along the wave, wave cubes drift in from the left.

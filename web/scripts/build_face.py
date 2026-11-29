@@ -1,8 +1,10 @@
 """Sample the face from the cube-wave art into a voxel grid for the 3D hero.
 
-Output: public/art/face.bin, 6 bytes per voxel: gx, gy, r, g, b, lum.
-Usage: python3 -I scripts/build_face.py public/art/cubewave-colour.jpg public/art/face.bin [cell]
+Output: public/art/face.json, {"cell": n, "data": base64 of 6 bytes per voxel: gx, gy, r, g, b, lum}.
+Usage: python3 -I scripts/build_face.py public/art/cubewave-colour.jpg public/art/face.json [cell]
 """
+import base64
+import json
 import sys
 from PIL import Image
 
@@ -21,5 +23,5 @@ for gy in range(gh):
         if lum < 0.16:
             continue
         buf += bytes([gx, gy, r, g, b, int(lum * 255)])
-open(out, "wb").write(buf)
+open(out, "w").write(json.dumps({"cell": cell, "data": base64.b64encode(bytes(buf)).decode()}))
 print(f"grid {gw}x{gh}, voxels {len(buf)//6}, bytes {len(buf)}")

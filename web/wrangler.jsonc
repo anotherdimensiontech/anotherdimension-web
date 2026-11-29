@@ -7,7 +7,7 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/founders", "/founders/*"]
   },
   "d1_databases": [
     {
@@ -18,5 +18,10 @@
       "migrations_dir": "migrations"
     }
   ],
+  "vars": {
+    // Who may open /founders. Cloudflare Access also enforces this at the edge.
+    "FOUNDER_EMAILS": "nonidh@anotherdimension.tech,manpreet@anotherdimension.tech,vaibhavmittal.catalyst13@gmail.com"
+    // ACCESS_TEAM_DOMAIN and ACCESS_AUD are added when Cloudflare Access is set up.
+  },
   "observability": { "enabled": true }
 }
