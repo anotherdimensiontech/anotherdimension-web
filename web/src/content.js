@@ -4,12 +4,34 @@ export const SITE = 'www.anotherdimension.tech';
 export const EMAILS = { nonidh: 'nonidh@anotherdimension.tech', manpreet: 'manpreet@anotherdimension.tech' };
 
 export const NAV = [
-  ['Dimensions', '#dimensions'],
+  ['Domains', '#domains'],
   ['Worlds', '#worlds'],
   ['F&B', '#fnb'],
   ['Tech', '#tech'],
   ['Artists', '#artists'],
   ['Season', '#season'],
+];
+
+// The scroll story: every chapter is a formation of the same cubes.
+export const CHAPTERS = [
+  ['top', 'Intro', 'hero'],
+  ['perspective', 'Perspective', 'nebula'],
+  ['domains', 'Domains', 'drift'],
+  ['dimensions', 'Dimensions', 'seven'],
+  ['worlds', 'Worlds', 'portals'],
+  ['fnb', 'F&B', 'glass'],
+  ['tech', 'Tech', 'led'],
+  ['artists', 'Artists', 'eq'],
+  ['work', 'Work', 'drift'],
+  ['season', 'Season', 'ribbon'],
+  ['house', 'House', 'trio'],
+  ['access', 'Access', 'star'],
+];
+
+export const DOMAINS = [
+  { key: 'fnb', title: 'F&B', line: 'Five to seven stars. Party only.', media: 'coupe', href: '#fnb' },
+  { key: 'tech', title: 'Tech', line: 'LED, sound, light and live AI visuals. Built and certified.', media: 'ledwall', href: '#tech' },
+  { key: 'events', title: 'Events', line: 'Artists, worlds and nights for four to five hundred guests.', media: 'stage', href: '#season' },
 ];
 
 export const PILLARS = [
@@ -40,21 +62,24 @@ export const WORLDS = [
     name: 'The Garrison',
     era: '1920s · Industrial',
     body: 'A smoke-lit speakeasy under brick arches. Whisky and cigars, flat caps at the door, melodic techno in the dark.',
-    hue: '196, 150, 90',
+    hue: '255, 166, 90',
+    media: 'garrison',
   },
   {
     no: 'II',
     name: 'The Estate',
     era: 'English manor · After dark',
     body: 'A country house after midnight. Botanical gin, a tailored dress code, and an underground bassline beneath the chandeliers.',
-    hue: '120, 170, 140',
+    hue: '92, 255, 176',
+    media: 'estate',
   },
   {
     no: 'III',
     name: 'Babylon & The Don',
     era: '1980s Miami · Old-world Italy',
     body: 'Two rooms, one night. Neon and glamour on the main stage; a candle-lit courtyard for the inner circle.',
-    hue: '210, 80, 200',
+    hue: '255, 82, 230',
+    media: 'babylon',
   },
 ];
 
@@ -76,13 +101,22 @@ export const TECH = [
   ['Power & rigging', 'Silent redundant generators, certified truss, weather-proof cabling.'],
 ];
 
+export const FNB_MEDIA = [
+  ['coupe', 'The signature serve', 'Crystal coupe, house champagne'],
+  ['caviar', 'The molecular course', 'Spherified pearls, gold leaf'],
+];
+export const TECH_MEDIA = [
+  ['kinetic', 'Kinetic LED ceiling'],
+  ['lasers', 'Laser and beam design'],
+  ['entry', 'Paperless NFC entry'],
+];
 export const WORK = [
-  'LED stage build',
-  'Anamorphic content',
-  'VVIP lounge',
-  'Festival main stage',
-  'Brand launch',
-  'AI visual loop',
+  ['ledwall', 'LED wall show', 'Tech'],
+  ['stage', 'Festival main stage', 'Events'],
+  ['lasers', 'Light and laser cue', 'Tech'],
+  ['coupe', 'Signature serve', 'F&B'],
+  ['kinetic', 'Kinetic ceiling', 'Tech'],
+  ['entry', 'Paperless entry', 'Events'],
 ];
 
 export const SEASON = [

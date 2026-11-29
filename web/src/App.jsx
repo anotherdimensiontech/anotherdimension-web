@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
+import { gsap, ScrollTrigger, splitReveal, scrubWords, scrambleLabels, reveals, lazyVideos, marquees, magnetic, cursor } from './motion.js';
 import AccessForm from './AccessForm.jsx';
+import { MODES, WORLD_TINTS } from './scene/formations.js';
 import {
-  NAV, PILLARS, DIMENSIONS, WORLDS, FNB, TECH, WORK, SEASON, FOUNDERS, LEGAL_NAME, EMAILS, SITE,
+  NAV, CHAPTERS, PILLARS, DOMAINS, DIMENSIONS, WORLDS, FNB, FNB_MEDIA, TECH, TECH_MEDIA, WORK, SEASON, FOUNDERS, LEGAL_NAME, EMAILS, SITE,
 } from './content.js';
 
-gsap.registerPlugin(ScrollTrigger);
-
+const BASE = import.meta.env.BASE_URL;
+const media = (name, ext) => `${BASE}media/${name}.${ext}`;
 const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function Star({ className = '' }) {
@@ -18,20 +18,44 @@ export function Star({ className = '' }) {
     </svg>
   );
 }
+const Wordmark = ({ className = '' }) => (
+  <span className={`wordmark ${className}`}><span className="wm-a">ANOTHER</span> <span className="wm-d">DIMENSION</span></span>
+);
+const Tagline = ({ className = '' }) => (
+  <p className={`tagline ${className}`}><span>DISCOVER</span> <span>THE</span> <span>PERSPECTIVE</span></p>
+);
+const Chars = ({ text }) => text.split('').map((c, i) => <span key={i} className="ch" style={{ '--i': i }}>{c === ' ' ? ' ' : c}</span>);
 
-function Wordmark({ as: Tag = 'span', className = '' }) {
+function Clip({ name, label, className = '', cursorLabel = 'Play' }) {
   return (
-    <Tag className={`wordmark ${className}`}>
-      <span className="wm-a">ANOTHER</span> <span className="wm-d">DIMENSION</span>
-    </Tag>
+    <div className={`clip ${className}`} data-cursor={cursorLabel} style={{ backgroundImage: `url(${media(name, 'jpg')})` }}>
+      <video data-lazy muted loop playsInline preload="none" poster={media(name, 'jpg')} aria-label={label}>
+        <source src={media(name, 'mp4')} type="video/mp4" />
+      </video>
+    </div>
   );
 }
 
-function Tagline({ className = '' }) {
+function Eyebrow({ no, children }) {
+  return <p className="eyebrow"><span className="no">{no}</span> <span data-scramble>{children}</span></p>;
+}
+
+// ------------------------------------------------------------------ chrome
+function Preloader({ done }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (done) { setN(100); return undefined; }
+    const id = setInterval(() => setN((v) => Math.min(92, v + Math.ceil((92 - v) / 9))), 90);
+    return () => clearInterval(id);
+  }, [done]);
   return (
-    <p className={`tagline ${className}`}>
-      <span>DISCOVER</span> <span>THE</span> <span>PERSPECTIVE</span>
-    </p>
+    <div className={`preloader ${done ? 'is-done' : ''}`} aria-hidden="true">
+      <div className="pl-inner">
+        <Star className="pl-star" />
+        <p className="pl-count">{String(n).padStart(3, '0')}</p>
+        <p className="pl-label">Assembling another dimension</p>
+      </div>
+    </div>
   );
 }
 
@@ -40,73 +64,100 @@ function Header() {
   const [solid, setSolid] = useState(false);
   useEffect(() => {
     const on = () => setSolid(window.scrollY > 40);
-    on();
-    window.addEventListener('scroll', on, { passive: true });
+    on(); window.addEventListener('scroll', on, { passive: true });
     return () => window.removeEventListener('scroll', on);
   }, []);
   return (
     <header className={`site-header ${solid ? 'is-solid' : ''} ${open ? 'is-open' : ''}`}>
       <a href="#top" className="brand" aria-label="Another Dimension, home" onClick={() => setOpen(false)}>
-        <Star className="brand-star" />
-        <Wordmark />
+        <Star className="brand-star" /><Wordmark />
       </a>
       <nav id="site-nav" aria-label="Main">
-        {NAV.map(([label, href]) => (
-          <a key={href} href={href} onClick={() => setOpen(false)}>{label}</a>
+        {NAV.map(([label, href], i) => (
+          <a key={href} href={href} onClick={() => setOpen(false)} style={{ '--i': i }}><span className="nav-no">0{i + 1}</span>{label}</a>
         ))}
-        <a href="#access" className="btn btn-ghost" onClick={() => setOpen(false)}>Request access</a>
+        <a href="#access" className="btn btn-ghost" data-magnetic onClick={() => setOpen(false)}>Request access</a>
       </nav>
       <button className="menu-btn" aria-expanded={open} aria-controls="site-nav" onClick={() => setOpen((o) => !o)}>
-        <span /><span />
-        <span className="sr-only">Menu</span>
+        <span /><span /><span className="sr-only">Menu</span>
       </button>
     </header>
   );
 }
 
-function Hero() {
+function Rail() {
   return (
-    <section id="top" className="hero" aria-label="Another Dimension">
-      <div className="hero-copy">
-        <p className="eyebrow hero-eyebrow">F&amp;B <i>|</i> Tech <i>|</i> Events</p>
-        <h1 className="hero-title">
-          <Wordmark />
-          <Star className="hero-star" />
-        </h1>
-        <Tagline />
-      </div>
-      <a href="#perspective" className="scroll-cue" aria-label="Scroll to explore">
-        <span>Scroll</span><i />
-      </a>
-    </section>
+    <nav className="rail" aria-label="Chapters">
+      <ol>
+        {CHAPTERS.map(([id, label], i) => (
+          <li key={id}><a href={`#${id}`} data-rail={id}><span className="r-no">{String(i).padStart(2, '0')}</span><span className="r-label">{label}</span></a></li>
+        ))}
+      </ol>
+    </nav>
   );
 }
 
-function SectionHead({ no, kicker, title, children }) {
+function Marquee({ words }) {
+  const row = words.map((w, i) => <span key={i}>{w}<Star className="mq-star" /></span>);
+  return <div className="marquee" aria-hidden="true"><div className="marquee-track"><div>{row}</div><div>{row}</div></div></div>;
+}
+
+// ------------------------------------------------------------------ chapters
+function Hero() {
   return (
-    <div className="section-head">
-      <p className="eyebrow rv"><span className="no">{no}</span> {kicker}</p>
-      <h2 className="rv">{title}</h2>
-      {children && <p className="lede rv">{children}</p>}
-    </div>
+    <section id="top" className="hero" data-chapter="hero" aria-label="Another Dimension">
+      <div className="hero-copy">
+        <p className="eyebrow hero-eyebrow">F&amp;B <i>|</i> Tech <i>|</i> Events</p>
+        <h1 className="hero-title"><Wordmark /><Star className="hero-star" /></h1>
+        <Tagline />
+      </div>
+      <div className="hero-foot">
+        <p className="mono">New Delhi · Gurugram · Season 01 · 2027</p>
+        <a href="#perspective" className="scroll-cue" aria-label="Scroll to explore"><i /><span>Scroll to assemble</span></a>
+      </div>
+    </section>
   );
 }
 
 function Perspective() {
   return (
-    <section id="perspective" className="section perspective">
-      <p className="eyebrow rv"><span className="no">01</span> The perspective</p>
-      <p className="statement rv">
-        Music, light, screens and people. Scattered moments, assembled into <em>one night</em> you can’t
-        explain to anyone who wasn’t there.
-      </p>
-      <div className="pillars rv">
-        {PILLARS.map((p) => (
-          <article key={p.title} className="pillar">
-            <Star className="pillar-star" />
-            <h3>{p.title}</h3>
-            <p>{p.body}</p>
-          </article>
+    <section id="perspective" className="chapter perspective" data-chapter="nebula">
+      <div className="wrap">
+        <Eyebrow no="01">The perspective</Eyebrow>
+        <p className="statement" data-scrub>
+          Music, light, screens and people. Scattered moments, assembled into one night you can’t explain to anyone who wasn’t there.
+        </p>
+        <div className="pillars">
+          {PILLARS.map((p, i) => (
+            <article key={p.title} className="pillar glass rv">
+              <span className="pillar-no mono">0{i + 1}</span>
+              <h3 data-split>{p.title}</h3>
+              <p>{p.body}</p>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Domains() {
+  return (
+    <section id="domains" className="chapter domains" data-chapter="drift">
+      <div className="wrap">
+        <Eyebrow no="02">Three domains</Eyebrow>
+        <h2 data-split>One house, three crafts.</h2>
+      </div>
+      <div className="domain-row">
+        {DOMAINS.map((d, i) => (
+          <a key={d.key} href={d.href} className="domain" data-cursor="Enter" style={{ '--i': i }}>
+            <Clip name={d.media} label={d.title} cursorLabel="Enter" />
+            <div className="domain-copy">
+              <span className="mono">0{i + 1} / 03</span>
+              <h3>{d.title}</h3>
+              <p>{d.line}</p>
+            </div>
+          </a>
         ))}
       </div>
     </section>
@@ -115,42 +166,50 @@ function Perspective() {
 
 function Dimensions() {
   return (
-    <section id="dimensions" className="section">
-      <SectionHead no="02" kicker="Seven dimensions" title="One house. Seven ways in.">
-        Every night we make draws on all seven. Every client can start with one.
-      </SectionHead>
-      <ol className="dims">
-        {DIMENSIONS.map(([name, body], i) => (
-          <li key={name} className="dim rv">
-            <span className="dim-no">0{i + 1}</span>
-            <h3>{name}</h3>
-            <p>{body}</p>
-          </li>
-        ))}
-        <li className="dim dim-cta rv">
-          <h3>Start with one.</h3>
-          <a href="#access" data-enquiry="Private or corporate event" className="btn btn-ghost">Talk to us</a>
-        </li>
-      </ol>
+    <section id="dimensions" className="chapter dims" data-chapter="seven">
+      <div className="dims-pin">
+        <div className="wrap dims-inner">
+          <Eyebrow no="03">Seven dimensions</Eyebrow>
+          <div className="dims-stage">
+            <div className="dims-count mono"><span className="dims-now">01</span> / 07</div>
+            {DIMENSIONS.map(([name, body], i) => (
+              <article key={name} className={`dim-slide ${i === 0 ? 'on' : ''}`} data-dim={i}>
+                <p className="dim-big" aria-hidden="true">0{i + 1}</p>
+                <h3><Chars text={name} /></h3>
+                <p className="dim-body">{body}</p>
+              </article>
+            ))}
+          </div>
+          <ol className="dims-ticks" aria-label="Dimensions">
+            {DIMENSIONS.map(([name], i) => <li key={name} data-tick={i} className={i === 0 ? 'on' : ''}>{name}</li>)}
+          </ol>
+        </div>
+      </div>
     </section>
   );
 }
 
 function Worlds() {
   return (
-    <section id="worlds" className="section">
-      <SectionHead no="03" kicker="Three worlds" title="Every night is a place.">
-        Each world is staged end to end: set, sound, dress code, menu, and live AI visuals mapped onto our LED rigs.
-      </SectionHead>
-      <div className="worlds">
-        {WORLDS.map((w) => (
-          <article key={w.name} className="world rv" style={{ '--hue': w.hue }}>
-            <div className="world-art" aria-hidden="true"><span>{w.no}</span></div>
-            <p className="world-era">{w.era}</p>
-            <h3>{w.name}</h3>
-            <p>{w.body}</p>
-          </article>
-        ))}
+    <section id="worlds" className="chapter worlds" data-chapter="portals">
+      <div className="worlds-pin">
+        <div className="wrap worlds-head">
+          <Eyebrow no="04">Three worlds</Eyebrow>
+          <h2 data-split>Every night is a place.</h2>
+        </div>
+        <div className="worlds-track">
+          {WORLDS.map((w) => (
+            <article key={w.name} className="world" style={{ '--hue': w.hue }}>
+              <Clip name={w.media} label={w.name} className="world-clip" cursorLabel={w.name} />
+              <div className="world-copy">
+                <p className="world-no">{w.no}</p>
+                <p className="world-era mono">{w.era}</p>
+                <h3>{w.name}</h3>
+                <p>{w.body}</p>
+              </div>
+            </article>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -158,77 +217,105 @@ function Worlds() {
 
 function FnB() {
   return (
-    <section id="fnb" className="section split">
-      <SectionHead no="04" kicker="Food & beverage" title="Five to seven stars. Party only.">
-        We don’t run restaurants. We run the bar and the table on the nights that matter, to the standard of the
-        best hotels in the world.
-      </SectionHead>
-      <ul className="list">
-        {FNB.map((f) => (
-          <li key={f} className="rv"><Star className="li-star" />{f}</li>
+    <section id="fnb" className="chapter fnb" data-chapter="glass">
+      <div className="wrap split">
+        <div>
+          <Eyebrow no="05">Food &amp; beverage</Eyebrow>
+          <h2 data-split>Five to seven stars. Party only.</h2>
+          <p className="lede rv">We don’t run restaurants. We run the bar and the table on the nights that matter, to the standard of the best hotels in the world.</p>
+          <ul className="list">
+            {FNB.map((f, i) => <li key={f} className="rv" style={{ '--i': i }}><span className="mono">0{i + 1}</span>{f}</li>)}
+          </ul>
+        </div>
+      </div>
+      <div className="wrap fnb-media">
+        {FNB_MEDIA.map(([m, title, sub], i) => (
+          <figure key={m} className={`media-card ${i ? 'offset' : ''}`} data-wipe>
+            <Clip name={m} label={title} />
+            <figcaption><span>{title}</span><em>{sub}</em></figcaption>
+          </figure>
         ))}
-      </ul>
+      </div>
     </section>
   );
 }
 
 function Tech() {
   return (
-    <section id="tech" className="section">
-      <SectionHead no="05" kicker="Tech, LED & AV" title="The rig is the room.">
-        Led by twenty-eight years of AV and infrastructure engineering. Every show we build is specified, tested
-        and certified, and the same equipment is available for your event.
-      </SectionHead>
-      <div className="specs rv">
-        {TECH.map(([k, v]) => (
-          <div key={k} className="spec">
-            <h3>{k}</h3>
-            <p>{v}</p>
+    <section id="tech" className="chapter tech" data-chapter="led">
+      <div className="wrap">
+        <div className="tech-head">
+          <Eyebrow no="06">Tech, LED &amp; AV</Eyebrow>
+          <h2 data-split>The rig is the room.</h2>
+          <p className="lede rv">Twenty-eight years of AV and infrastructure engineering. Every show is specified, tested and certified, and the same rig is available for your event.</p>
+          <div className="stats rv">
+            <div><p className="stat" data-count="28">0</p><p className="mono">Years of AV leadership</p></div>
+            <div><p className="stat" data-count="3840">0</p><p className="mono">Hz LED refresh, minimum</p></div>
+            <div><p className="stat" data-count="500">0</p><p className="mono">Guests, paperless entry</p></div>
           </div>
+        </div>
+        <div className="specs">
+          {TECH.map(([k, v], i) => (
+            <div key={k} className="spec glass rv">
+              <span className="mono">{String(i + 1).padStart(2, '0')}</span>
+              <h3>{k}</h3>
+              <p>{v}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="tech-reel">
+        {TECH_MEDIA.map(([m, title]) => (
+          <figure key={m} className="media-card" data-wipe>
+            <Clip name={m} label={title} />
+            <figcaption><span>{title}</span><em>Concept render</em></figcaption>
+          </figure>
         ))}
       </div>
-      <a href="#access" data-enquiry="LED, sound or lighting rental" className="cta-band rv">
-        <span>
-          <strong>Rent the rig.</strong> LED walls, sound and lighting for your event, with crew.
-        </span>
-        <span className="btn btn-solid">Get a quote</span>
-      </a>
+      <div className="wrap">
+        <a href="#access" data-enquiry="LED, sound or lighting rental" className="cta-band rv" data-cursor="Quote">
+          <span><strong>Rent the rig.</strong> LED walls, sound and lighting for your event, with crew.</span>
+          <span className="btn btn-solid" data-magnetic>Get a quote</span>
+        </a>
+      </div>
     </section>
   );
 }
 
 function Artists() {
   return (
-    <section id="artists" className="section">
-      <SectionHead no="06" kicker="Artist management" title="The roster.">
-        Exclusive management and bookings across electronic, commercial and live fusion. First signings are
-        announced with Season 01.
-      </SectionHead>
-      <div className="roster">
-        {Array.from({ length: 8 }, (_, i) => (
-          <div key={i} className="artist rv">
-            <div className="artist-ph" aria-hidden="true" />
-            <p>Artist {String(i + 1).padStart(2, '0')}</p>
-            <span>Announcing soon</span>
-          </div>
-        ))}
+    <section id="artists" className="chapter artists" data-chapter="eq">
+      <div className="wrap">
+        <Eyebrow no="07">Artist management</Eyebrow>
+        <h2 data-split>The roster.</h2>
+        <p className="lede rv">Exclusive management and bookings across electronic, commercial and live fusion. First signings are announced with Season 01.</p>
+        <div className="roster">
+          {Array.from({ length: 8 }, (_, i) => (
+            <figure key={i} className="artist rv" data-cursor="Soon">
+              <div className="artist-img"><img src={media(`artist-${i + 1}`, 'jpg')} alt="" loading="lazy" /></div>
+              <figcaption><span>Artist {String(i + 1).padStart(2, '0')}</span><em>Announcing soon</em></figcaption>
+            </figure>
+          ))}
+        </div>
+        <p className="aside rv">Artist or agency? <a href="#access" data-enquiry="Artist booking">Talk to us</a>.</p>
       </div>
-      <p className="aside rv">
-        Artist or agency? <a href="#access" data-enquiry="Artist booking">Talk to us</a>.
-      </p>
     </section>
   );
 }
 
 function Work() {
   return (
-    <section id="work" className="section">
-      <SectionHead no="07" kicker="Selected work" title="Proof, in pictures." />
-      <div className="work">
-        {WORK.map((w, i) => (
-          <figure key={w} className={`work-tile rv ${[0, 3, 4].includes(i) ? 'wide' : ''}`}>
-            <div className="work-ph" aria-hidden="true"><Star className="work-star" /></div>
-            <figcaption><span>{w}</span><em>Image coming soon</em></figcaption>
+    <section id="work" className="chapter work" data-chapter="drift">
+      <div className="wrap work-head">
+        <Eyebrow no="08">Selected work</Eyebrow>
+        <h2 data-split>Proof, in motion.</h2>
+        <p className="lede rv">Concept renders for Season 01. Photography from the Early Event replaces them in March.</p>
+      </div>
+      <div className="work-reel">
+        {WORK.map(([m, title, domain], i) => (
+          <figure key={m + i} className="work-card">
+            <Clip name={m} label={title} />
+            <figcaption><span className="mono">{domain}</span><b>{title}</b></figcaption>
           </figure>
         ))}
       </div>
@@ -238,41 +325,46 @@ function Work() {
 
 function Season() {
   return (
-    <section id="season" className="section">
-      <SectionHead no="08" kicker="Season 01 · 2027" title="Four nights. One summer.">
-        Dates and venues go to the guestlist first.
-      </SectionHead>
-      <ol className="season">
-        {SEASON.map((s) => (
-          <li key={s.month} className="rv">
-            <p className="s-month">{s.month}</p>
-            <div>
+    <section id="season" className="chapter season" data-chapter="ribbon">
+      <div className="wrap">
+        <Eyebrow no="09">Season 01 · 2027</Eyebrow>
+        <h2 data-split>Four nights. One summer.</h2>
+        <p className="lede rv">Dates and venues go to the guestlist first.</p>
+      </div>
+      <div className="wrap timeline">
+        <svg className="tl-line" viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M0 20 C 160 0, 340 40, 500 20 S 840 0, 1000 20" /></svg>
+        <ol className="nights">
+          {SEASON.map((s, i) => (
+            <li key={s.month} className="night rv" style={{ '--i': i }}>
+              <span className="night-dot" />
+              <p className="night-month">{s.month}</p>
               <h3>{s.title}</h3>
-              <p className="s-world">{s.world}</p>
-              <p>{s.body}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
+              <p className="mono night-world">{s.world}</p>
+              <p className="night-body">{s.body}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
     </section>
   );
 }
 
-function Founders() {
+function House() {
   return (
-    <section id="founders" className="section">
-      <SectionHead no="09" kicker="The house" title="Built by three." />
-      <div className="founders">
-        {FOUNDERS.map((f) => (
-          <article key={f.name} className="founder rv">
-            <div className="monogram" aria-hidden="true">
-              {f.name.split(' ').map((p) => p[0]).join('')}
-            </div>
-            <p className="f-role">{f.role} · {f.lens}</p>
-            <h3>{f.name}</h3>
-            <p>{f.body}</p>
-          </article>
-        ))}
+    <section id="house" className="chapter house" data-chapter="trio">
+      <div className="wrap">
+        <Eyebrow no="10">The house</Eyebrow>
+        <h2 data-split>Built by three.</h2>
+        <div className="founders">
+          {FOUNDERS.map((f) => (
+            <article key={f.name} className="founder glass rv">
+              <div className="monogram" aria-hidden="true">{f.name.split(' ').map((p) => p[0]).join('')}</div>
+              <p className="mono f-role">{f.role} · {f.lens}</p>
+              <h3>{f.name}</h3>
+              <p>{f.body}</p>
+            </article>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -280,11 +372,13 @@ function Founders() {
 
 function Access() {
   return (
-    <section id="access" className="section access">
-      <SectionHead no="10" kicker="Request access" title="By invitation. Ask for yours.">
-        Join the guestlist for Season 01, or tell us about your event, your rig, your artist or your brand.
-      </SectionHead>
-      <AccessForm />
+    <section id="access" className="chapter access" data-chapter="star">
+      <div className="wrap">
+        <Eyebrow no="11">Request access</Eyebrow>
+        <h2 data-split>By invitation. Ask for yours.</h2>
+        <p className="lede rv">Join the guestlist for Season 01, or tell us about your event, your rig, your artist or your brand.</p>
+        <AccessForm />
+      </div>
     </section>
   );
 }
@@ -293,63 +387,31 @@ function Footer() {
   return (
     <footer className="site-footer">
       <div className="footer-top">
-        <div>
-          <Wordmark className="footer-wm" />
-          <Tagline className="footer-tag" />
-        </div>
+        <div><Wordmark className="footer-wm" /><Tagline className="footer-tag" /></div>
         <div className="footer-cols">
-          <div>
-            <p className="eyebrow">Write to us</p>
-            <a href={`mailto:${EMAILS.nonidh}`}>{EMAILS.nonidh}</a>
-            <a href={`mailto:${EMAILS.manpreet}`}>{EMAILS.manpreet}</a>
-          </div>
-          <div>
-            <p className="eyebrow">Find us</p>
-            <a href={`https://${SITE}`}>{SITE}</a>
-            <span>New Delhi, India</span>
-          </div>
+          <div><p className="eyebrow">Write to us</p><a href={`mailto:${EMAILS.nonidh}`}>{EMAILS.nonidh}</a><a href={`mailto:${EMAILS.manpreet}`}>{EMAILS.manpreet}</a></div>
+          <div><p className="eyebrow">Find us</p><a href={`https://${SITE}`}>{SITE}</a><span>New Delhi, India</span></div>
         </div>
       </div>
-      <div className="footer-legal">
-        <span>© 2026 {LEGAL_NAME}. All rights reserved.</span>
-        <a href="/privacy">Privacy notice</a>
-      </div>
+      <div className="footer-legal"><span>© 2026 {LEGAL_NAME}. All rights reserved.</span><a href="/privacy">Privacy notice</a></div>
     </footer>
   );
 }
 
+// ------------------------------------------------------------------ app
 export default function App() {
   const canvasRef = useRef(null);
+  const rootRef = useRef(null);
+  const [ready, setReady] = useState(false);
 
-  // 3D hero
   useEffect(() => {
-    let hero;
-    let st;
-    let cancelled = false;
-    import('./hero/CubeWave.js')
-      .then((m) => m.createCubeWave(canvasRef.current, { reducedMotion: reduced }))
-      .then((h) => {
-        if (cancelled) { h.dispose(); return; }
-        hero = h;
-        document.documentElement.classList.add('gl-ready');
-        if (!reduced) gsap.to(h.uniforms.uAssemble, { value: 1, duration: 4.2, ease: 'power2.inOut', delay: 0.2 });
-        st = ScrollTrigger.create({
-          trigger: '.hero',
-          start: 'top top',
-          end: 'bottom top',
-          onUpdate: (self) => h.setScroll(self.progress),
-        });
-        h.setScroll(Math.min(1, window.scrollY / window.innerHeight));
-      })
-      .catch(() => document.documentElement.classList.add('gl-failed'));
-    return () => { cancelled = true; st && st.kill(); hero && hero.dispose(); };
-  }, []);
+    let scene, lenis, killCursor = () => {}, killVideos = () => {}, cancelled = false;
+    const root = rootRef.current;
+    const ctx = gsap.context(() => {}, root);
 
-  // Smooth scroll and reveals
-  useEffect(() => {
-    let lenis;
+    // smooth scroll + in-page links that travel through every chapter on the way
     if (!reduced) {
-      lenis = new Lenis({ lerp: 0.1 });
+      lenis = new Lenis({ lerp: 0.09 });
       lenis.on('scroll', ScrollTrigger.update);
       gsap.ticker.add((t) => lenis.raf(t * 1000));
       gsap.ticker.lagSmoothing(0);
@@ -362,34 +424,124 @@ export default function App() {
       if (!el) return;
       e.preventDefault();
       if (a.dataset.enquiry) window.dispatchEvent(new CustomEvent('adt:enquiry', { detail: a.dataset.enquiry }));
-      if (lenis) lenis.scrollTo(id === '#top' ? 0 : el, { offset: -70 });
+      if (lenis) lenis.scrollTo(id === '#top' ? 0 : el, { duration: 2.2, easing: (t) => 1 - Math.pow(1 - t, 4) });
       else el.scrollIntoView();
     };
     document.addEventListener('click', onClick);
 
-    const ctx = gsap.context(() => {
+    killVideos = lazyVideos(root);
+    if (!reduced) killCursor = cursor();
+
+    ctx.add(() => {
       if (reduced) return;
-      gsap.from('.hero-copy > *', { y: 30, opacity: 0, duration: 1.4, ease: 'power3.out', stagger: 0.15, delay: 1.6 });
-      gsap.utils.toArray('.rv').forEach((el) => {
-        gsap.from(el, {
-          y: 36, opacity: 0, duration: 1.1, ease: 'power3.out',
-          scrollTrigger: { trigger: el, start: 'top 88%', once: true },
-        });
-      });
+      splitReveal(root); scrubWords(root); scrambleLabels(root); reveals(root); marquees(root); magnetic(document);
+      gsap.fromTo('.tl-line path', { strokeDashoffset: 1 }, { strokeDashoffset: 0, ease: 'none', scrollTrigger: { trigger: '.timeline', start: 'top 80%', end: 'bottom 50%', scrub: true } });
     });
-    return () => { document.removeEventListener('click', onClick); ctx.revert(); lenis && lenis.destroy(); };
+
+    // pinned chapters
+    const pins = { dims: 0, worlds: 0 };
+    const mm = gsap.matchMedia();
+    mm.add({ wide: '(min-width: 761px)', narrow: '(max-width: 760px)', still: '(prefers-reduced-motion: reduce)' }, (c) => {
+      const { wide, still } = c.conditions;
+      if (still) return;
+      const slides = root.querySelectorAll('.dim-slide'), ticks = root.querySelectorAll('[data-tick]'), now = root.querySelector('.dims-now');
+      let cur = 0;
+      ScrollTrigger.create({
+        trigger: '.dims', start: 'top top', end: () => `+=${window.innerHeight * 4.2}`, pin: '.dims-pin', scrub: true,
+        onUpdate: (self) => {
+          pins.dims = self.progress;
+          const k = Math.min(6, Math.floor(self.progress * 7));
+          if (k !== cur) {
+            slides[cur].classList.remove('on'); ticks[cur].classList.remove('on');
+            slides[k].classList.add('on'); ticks[k].classList.add('on');
+            now.textContent = `0${k + 1}`; cur = k;
+          }
+        },
+      });
+      if (wide) {
+        const track = root.querySelector('.worlds-track');
+        gsap.to(track, {
+          x: () => -(track.scrollWidth - window.innerWidth), ease: 'none',
+          scrollTrigger: { trigger: '.worlds', start: 'top top', end: () => `+=${track.scrollWidth - window.innerWidth}`, pin: '.worlds-pin', scrub: 1, invalidateOnRefresh: true, onUpdate: (self) => { pins.worlds = self.progress; } },
+        });
+      } else {
+        root.querySelectorAll('.world').forEach((w, i) => ScrollTrigger.create({ trigger: w, start: 'top 60%', end: 'bottom 40%', onToggle: (s) => { if (s.isActive) pins.worlds = i / 2; } }));
+      }
+    });
+
+    // the Assembly: one scene, one formation per chapter
+    import('./scene/Assembly.js')
+      .then((m) => m.createAssembly(canvasRef.current, { reducedMotion: reduced, faceUrl: `${BASE}art/face.json` }))
+      .then((s) => {
+        if (cancelled) { s.dispose(); return; }
+        scene = s;
+        document.documentElement.classList.add('gl-ready');
+        setReady(true);
+        if (!reduced) gsap.to(s.uniforms.uIntro, { value: 1, duration: 4.2, ease: 'power2.inOut', delay: 0.6 });
+
+        const chapters = [...root.querySelectorAll('[data-chapter]')];
+        const forms = chapters.map((el) => el.dataset.chapter);
+        const railLinks = [...document.querySelectorAll('[data-rail]')];
+        let tops = [];
+        const measure = () => { tops = chapters.map((el) => el.getBoundingClientRect().top + window.scrollY); };
+        measure();
+        ScrollTrigger.addEventListener('refresh', measure);
+
+        const update = () => {
+          const vh = window.innerHeight, line = window.scrollY + vh * 0.6;
+          let from = 0, to = 1, t = 1;
+          for (let j = 1; j < tops.length; j++) {
+            const s0 = tops[j] - vh * 0.35, e0 = tops[j] + vh * 0.25;
+            if (line < s0) { from = j - 1; to = j; t = 0; break; }
+            if (line <= e0) { from = j - 1; to = j; t = (line - s0) / (e0 - s0); break; }
+            from = j - 1; to = j; t = 1;
+          }
+          s.setPair(forms[from], forms[to], t);
+          const curIdx = t < 0.5 ? from : to;
+          const cur = forms[curIdx];
+          const K = MODES[cur][0][2];
+          let prog;
+          if (cur === 'seven') prog = pins.dims;
+          else if (cur === 'portals') prog = pins.worlds;
+          else {
+            const top = tops[curIdx], bottom = tops[curIdx + 1] ?? document.documentElement.scrollHeight;
+            prog = Math.min(1, Math.max(0, (line - top) / (bottom - top)));
+          }
+          s.setActive(K > 0 ? prog * (K - 1) : 0);
+          s.setWorld([forms[from], forms[to]].includes('portals') ? pins.worlds * (WORLD_TINTS.length - 1) : -1);
+          s.setHeroScroll(Math.min(1, window.scrollY / vh));
+          railLinks.forEach((a, i) => a.classList.toggle('on', i === curIdx));
+        };
+        ScrollTrigger.create({ start: 0, end: 'max', onUpdate: update });
+        ScrollTrigger.refresh();
+        update();
+      })
+      .catch((err) => { console.error(err); document.documentElement.classList.add('gl-failed'); setReady(true); });
+
+    return () => {
+      cancelled = true;
+      document.removeEventListener('click', onClick);
+      killVideos(); killCursor(); mm.revert(); ctx.revert();
+      ScrollTrigger.getAll().forEach((t) => t.kill());
+      lenis?.destroy(); scene?.dispose();
+    };
   }, []);
 
   return (
     <>
       <canvas ref={canvasRef} className="gl" aria-hidden="true" />
       <div className="gl-fallback" aria-hidden="true" />
+      <div className="grain" aria-hidden="true" />
+      <Preloader done={ready} />
       <a href="#perspective" className="skip">Skip to content</a>
       <Header />
-      <main>
+      <Rail />
+      <main ref={rootRef}>
         <Hero />
         <div className="content">
           <Perspective />
+          <Domains />
+          <Marquee words={['F&B', 'Tech', 'Events', 'Artists', 'Live shows', 'Content design', 'MARCOM', 'Brand']} />
           <Dimensions />
           <Worlds />
           <FnB />
@@ -397,7 +549,7 @@ export default function App() {
           <Artists />
           <Work />
           <Season />
-          <Founders />
+          <House />
           <Access />
         </div>
       </main>
