@@ -8,7 +8,7 @@ async function api(path, opts = {}) {
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  if (!res.ok) { const e = new Error(data.error || `Request failed (${res.status})`); e.status = res.status; throw e; }
   return data;
 }
 
@@ -462,6 +462,84 @@ function ChangeLog() {
   );
 }
 
+const FOUNDER_LOGINS = [
+  ['nonidh@anotherdimension.tech', 'Nonidh'],
+  ['manpreet@anotherdimension.tech', 'Manpreet'],
+  ['vaibhavmittal.catalyst13@gmail.com', 'Vaibhav'],
+];
+
+function AuthShell({ title, sub, children }) {
+  return (
+    <div className="auth">
+      <form className="auth-card" onSubmit={(e) => e.preventDefault()}>
+        <Star className="auth-star" />
+        <p className="mono eyebrow">ADT OS · Founders</p>
+        <h1>{title}</h1>
+        <p className="muted">{sub}</p>
+        {children}
+      </form>
+      <p className="auth-foot mono">ANOTHER DIMENSION TECH LLP</p>
+    </div>
+  );
+}
+
+function Login({ onDone }) {
+  const [email, setEmail] = useState(FOUNDER_LOGINS[0][0]);
+  const [pass, setPass] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit() {
+    setBusy(true); setMsg('');
+    try { const r = await api('/login', { method: 'POST', body: { email, passcode: pass } }); onDone(r.mustChange); }
+    catch (e) { setMsg(e.message); setBusy(false); }
+  }
+  return (
+    <AuthShell title="Sign in" sub="For Nonidh, Manpreet and Vaibhav only.">
+      <label className="auth-field" htmlFor="who">Founder
+        <select id="who" value={email} onChange={(e) => setEmail(e.target.value)}>
+          {FOUNDER_LOGINS.map(([e, n]) => <option key={e} value={e}>{n} · {e}</option>)}
+        </select>
+      </label>
+      <label className="auth-field" htmlFor="pass">Passcode
+        <input id="pass" type="password" autoComplete="current-password" value={pass} onChange={(e) => setPass(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} autoFocus />
+      </label>
+      <button type="submit" className="btn solid" disabled={busy || !pass} onClick={submit}>{busy ? 'Signing in…' : 'Sign in'}</button>
+      {msg && <p className="error" role="alert">{msg}</p>}
+    </AuthShell>
+  );
+}
+
+function ChangePasscode({ forced, onDone }) {
+  const [cur, setCur] = useState('');
+  const [next, setNext] = useState('');
+  const [again, setAgain] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit() {
+    if (next !== again) { setMsg('The two new passcodes don’t match.'); return; }
+    setBusy(true); setMsg('');
+    try { await api('/passcode', { method: 'POST', body: { current: cur, next } }); onDone(); }
+    catch (e) { setMsg(e.message); setBusy(false); }
+  }
+  const fields = (
+    <>
+      <label className="auth-field" htmlFor="cur">{forced ? 'Temporary passcode' : 'Current passcode'}
+        <input id="cur" type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} />
+      </label>
+      <label className="auth-field" htmlFor="next">New passcode (12+ characters)
+        <input id="next" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
+      </label>
+      <label className="auth-field" htmlFor="again">New passcode again
+        <input id="again" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} />
+      </label>
+      <button type="submit" className="btn solid" disabled={busy || !cur || next.length < 12} onClick={submit}>{busy ? 'Saving…' : 'Save passcode'}</button>
+      {msg && <p className="error" role="alert">{msg}</p>}
+    </>
+  );
+  if (forced) return <AuthShell title="Set your passcode" sub="Your temporary passcode only works until you set your own. A password manager can generate a strong one.">{fields}</AuthShell>;
+  return <div className="card pad-lg"><p className="mono eyebrow">Your passcode</p><h2 className="serif">Change passcode</h2>{fields}</div>;
+}
+
 function Vault({ me }) {
   return (
     <div className="grid-2">
@@ -624,6 +702,8 @@ function greeting() {
   return h < 5 ? 'Working late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }
 
+const alertSaved = () => { const el = document.querySelector('.card .serif'); if (el) el.textContent = 'Passcode saved'; };
+
 export default function Dashboard() {
   const [view, setView] = useState(() => (location.hash.slice(1) && VIEWS.some(([k]) => k === location.hash.slice(1)) ? location.hash.slice(1) : 'overview'));
   const [me, setMe] = useState(null);
@@ -632,16 +712,27 @@ export default function Dashboard() {
   const [open, setOpen] = useState(null);
   const [err, setErr] = useState('');
 
+  const [auth, setAuth] = useState('checking'); // checking | out | change | in
+
   const load = useCallback(() => Promise.all([api('/overview'), api('/items')])
     .then(([o, i]) => { setOverview(o); setItems(i.items); })
     .catch((e) => setErr(e.message)), []);
 
-  useEffect(() => { api('/me').then(setMe).catch((e) => setErr(e.message)); load(); }, [load]);
+  const check = useCallback(() => api('/me')
+    .then((m) => { setMe(m); setAuth(m.mustChange ? 'change' : 'in'); if (!m.mustChange) load(); })
+    .catch((e) => { if (e.status === 401) setAuth('out'); else { setErr(e.message); setAuth('out'); } }), [load]);
+
+  useEffect(() => { check(); }, [check]);
+  const signOut = () => api('/logout', { method: 'POST' }).finally(() => { setMe(null); setAuth('out'); });
   useEffect(() => { history.replaceState(null, '', `#${view}`); window.scrollTo(0, 0); }, [view]);
 
   const today = overview?.today || new Date().toISOString().slice(0, 10);
   const openItem = items.find((i) => i.id === open);
   const title = VIEWS.find(([k]) => k === view)[1];
+
+  if (auth === 'checking') return <div className="auth"><p className="muted">Loading…</p></div>;
+  if (auth === 'out') return <Login onDone={(must) => (must ? setAuth('change') : check())} />;
+  if (auth === 'change') return <ChangePasscode forced onDone={check} />;
 
   return (
     <div className="shell">
@@ -661,7 +752,7 @@ export default function Dashboard() {
         </nav>
         <div className="side-foot">
           <p className="mono">{me?.email}</p>
-          {me?.team && <a href="/cdn-cgi/access/logout">Sign out</a>}
+          <button type="button" className="link-btn" onClick={signOut}>Sign out</button>
         </div>
       </aside>
       <main className="main">
@@ -681,7 +772,7 @@ export default function Dashboard() {
         {view === 'agents' && <Agents />}
         {view === 'approvals' && <Approvals />}
         {view === 'changelog' && <ChangeLog />}
-        {view === 'vault' && <Vault me={me} />}
+        {view === 'vault' && <><Vault me={me} /><div className="grid-2"><ChangePasscode onDone={() => alertSaved()} /></div></>}
       </main>
       {openItem && (
         <ItemDrawer

@@ -3,6 +3,9 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "anotherdimension-web",
   "main": "worker/index.js",
+  // Served on www.anotherdimension.tech (custom domains are attached in Cloudflare). No workers.dev address.
+  "workers_dev": false,
+  "preview_urls": false,
   "compatibility_date": "2026-10-01",
   // Database scripts are bundled as text so the Worker can prepare its own tables.
   "rules": [{ "type": "Text", "globs": ["**/*.sql"], "fallthrough": true }],

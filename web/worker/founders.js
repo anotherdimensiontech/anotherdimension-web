@@ -2,6 +2,7 @@
 // Fails closed: without a verified founder identity, nothing is served.
 
 import { report } from './analytics.js';
+import { sessionEmail, changePasscode, mustChange } from './auth.js';
 
 const NAMES = {
   'nonidh@anotherdimension.tech': 'Nonidh',
@@ -45,6 +46,7 @@ export async function founderEmail(request, env) {
   const url = new URL(request.url);
   let email = await accessEmail(request, env).catch(() => null);
   // Local development only: never honoured on a real hostname.
+  if (!email) email = await sessionEmail(request, env);
   if (!email && env.DEV_FOUNDER_EMAIL && ['localhost', '127.0.0.1'].includes(url.hostname)) email = env.DEV_FOUNDER_EMAIL.toLowerCase();
   const allowed = String(env.FOUNDER_EMAILS || '').toLowerCase().split(',').map((e) => e.trim()).filter(Boolean);
   return email && allowed.includes(email) ? email : null;
@@ -100,7 +102,10 @@ export async function foundersApi(request, env, email) {
   const all = async (sql, ...args) => (await env.DB.prepare(sql).bind(...args).all()).results;
 
   if (m === 'GET' && path === '/me') {
-    return json({ email, name: NAMES[email] || email, vault: env.VAULT_URL || null, team: env.ACCESS_TEAM_DOMAIN || null });
+    return json({ email, name: NAMES[email] || email, vault: env.VAULT_URL || null, team: env.ACCESS_TEAM_DOMAIN || null, mustChange: env.FOUNDER_INIT ? await mustChange(env, email) : false });
+  }
+  if (m === 'POST' && path === '/passcode') {
+    return changePasscode(env, email, body || {});
   }
 
   if (m === 'GET' && path === '/overview') {

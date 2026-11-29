@@ -1,5 +1,6 @@
 // anotherdimension.tech Worker: serves the static site and handles the access form.
-import { founderEmail, foundersApi, deniedPage } from './founders.js';
+import { founderEmail, foundersApi } from './founders.js';
+import { authRoutes } from './auth.js';
 import { collect } from './analytics.js';
 import { ensureDb } from './setup.js';
 // Free-tier only: Workers, static assets, D1, Turnstile. Optional Telegram ping (free).
@@ -119,11 +120,14 @@ export default {
         return json({ ok: false, error: 'Something went wrong on our side.' }, 500);
       }
     }
-    // Founders' area: verified founder identity required for both the pages and the API.
+    // Founders' area. The pages hold no data (they show a sign-in screen); every API call needs a signed-in founder.
     if (url.pathname === '/founders' || url.pathname.startsWith('/founders/') || url.pathname.startsWith('/api/founders/')) {
-      const email = await founderEmail(request, env);
-      if (!email) return url.pathname.startsWith('/api/') ? json({ ok: false, error: 'Founders only.' }, 403) : deniedPage();
       if (url.pathname.startsWith('/api/founders/')) {
+        const sub = url.pathname.replace(/^\/api\/founders/, '');
+        const pub = await authRoutes(request, env, sub);
+        if (pub) return pub;
+        const email = await founderEmail(request, env);
+        if (!email) return json({ ok: false, error: 'Please sign in.' }, 401);
         try {
           return await foundersApi(request, env, email);
         } catch (err) {

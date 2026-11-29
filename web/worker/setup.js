@@ -4,6 +4,7 @@ import m1 from '../migrations/0001_inquiries.sql';
 import m2 from '../migrations/0002_dashboard.sql';
 import m3 from '../migrations/0003_analytics.sql';
 import seed from '../migrations/0004_seed_tracker.sql';
+import m5 from '../migrations/0005_founder_auth.sql';
 
 const statements = (sql) => sql
   .split('\n').filter((l) => !l.trim().startsWith('--')).join('\n')
@@ -12,9 +13,9 @@ const statements = (sql) => sql
 let ready = null;
 
 async function run(env) {
-  const have = await env.DB.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('inquiries', 'items', 'events', 'agents')`).all();
-  if (have.results.length < 4) {
-    const all = [m1, m2, m3].flatMap(statements);
+  const have = await env.DB.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('inquiries', 'items', 'events', 'agents', 'founder_auth')`).all();
+  if (have.results.length < 5) {
+    const all = [m1, m2, m3, m5].flatMap(statements);
     await env.DB.batch(all.map((s) => env.DB.prepare(s)));
   }
   const n = await env.DB.prepare('SELECT COUNT(*) n FROM items').first();

@@ -13,10 +13,14 @@ npm run dev            # site only, http://localhost:5173
 npx vite build && npx wrangler d1 migrations apply adt --local && npx wrangler dev   # site + form API
 ```
 
-## Deploy (Cloudflare free tier)
-1. `npx wrangler d1 create adt` and paste the `database_id` into `web/wrangler.jsonc`.
-2. `npx wrangler d1 migrations apply adt --remote`
-3. `npx vite build && npx wrangler deploy`
-4. Optional: `npx wrangler secret put TURNSTILE_SECRET` (and set `VITE_TURNSTILE_SITE_KEY` at build time).
+## Deploy (Cloudflare Workers Builds, free tier)
+Every push to `main` deploys automatically. Cloudflare project settings:
+- Root directory: `web`
+- Build command: `npm run build`
+- Deploy command: `npx wrangler deploy`
+
+The Worker creates its own database tables and loads the tracker on first use (`worker/setup.js`).
+Secrets live only in Cloudflare (Workers → anotherdimension-web → Settings → Variables and Secrets):
+`SESSION_SECRET`, `FOUNDER_INIT` (hashes of temporary founder passcodes), `ANALYTICS_SALT`.
 
 Never commit credentials. Secrets live in Cloudflare and the founders' private vault only.
