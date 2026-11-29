@@ -1,6 +1,8 @@
 // Founders' dashboard: identity (Cloudflare Access) + JSON API over D1.
 // Fails closed: without a verified founder identity, nothing is served.
 
+import { report } from './analytics.js';
+
 const NAMES = {
   'nonidh@anotherdimension.tech': 'Nonidh',
   'manpreet@anotherdimension.tech': 'Manpreet',
@@ -164,6 +166,8 @@ export async function foundersApi(request, env, email) {
     }
     return json({ ok: true });
   }
+
+  if (m === 'GET' && path === '/analytics') return json(await report(env, url.searchParams.get('days')));
 
   if (m === 'GET' && path === '/changelog') {
     return json({ changelog: await all('SELECT * FROM changelog ORDER BY id DESC LIMIT 300') });

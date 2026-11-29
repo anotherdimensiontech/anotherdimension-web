@@ -5,6 +5,7 @@ import AccessForm from './AccessForm.jsx';
 import { MODES, WORLD_TINTS } from './scene/formations.js';
 import { createDeepHouse } from './audio/deepHouse.js';
 import { Icon } from './icons.jsx';
+import { track, trackChapter, trackView } from './analytics.js';
 import {
   NAV, CHAPTERS, SOCIALS, PILLARS, DOMAINS, DIMENSIONS, WORLDS, FNB, FNB_MEDIA, TECH, TECH_MEDIA, WORK, SEASON, FOUNDERS, LEGAL_NAME, EMAILS, SITE,
 } from './content.js';
@@ -97,7 +98,7 @@ function Header({ sound, onSound }) {
         {NAV.map(([label, href], i) => (
           <a key={href} href={href} onClick={() => setOpen(false)} style={{ '--i': i }}><span className="nav-no">0{i + 1}</span>{label}</a>
         ))}
-        <a href="#access" className="btn btn-ghost" data-magnetic onClick={() => setOpen(false)}>Request access</a>
+        <a href="#access" className="btn btn-ghost" data-magnetic data-track="Request access (menu)" onClick={() => setOpen(false)}>Request access</a>
       </nav>
       <button type="button" className={`sound-btn ${sound ? 'on' : ''}`} onClick={onSound} aria-pressed={sound} aria-label={sound ? 'Turn sound off' : 'Turn sound on'} data-cursor={sound ? 'Mute' : 'Sound'}>
         <span className="eq-bars" aria-hidden="true"><i /><i /><i /><i /></span>
@@ -461,9 +462,11 @@ export default function App() {
     requestAnimationFrame(toTop);
     if (sceneRef.current && !reduced) gsap.to(sceneRef.current.uniforms.uIntro, { value: 1, duration: 4.2, ease: 'power2.inOut', delay: 0.4 });
     if (withSound) startMusic();
+    track('enter', withSound ? 'sound' : 'silent');
   };
   const toggleSound = () => {
     if (sound) { music?.setMuted(true); setSound(false); } else startMusic();
+    track('sound', sound ? 'off' : 'on');
   };
 
   useEffect(() => {
@@ -474,6 +477,9 @@ export default function App() {
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     window.scrollTo(0, 0);
     if (reduced) document.documentElement.classList.add('is-entered');
+    trackView();
+    const onTrackClick = (e) => { const t = e.target.closest('[data-track], [data-enquiry], .socials a, .f-social, .domain'); if (t) track('click', t.dataset.track || t.dataset.enquiry || t.getAttribute('aria-label') || t.getAttribute('href')); };
+    document.addEventListener('click', onTrackClick);
     const ctx = gsap.context(() => {}, root);
 
     // smooth scroll + in-page links that travel through every chapter on the way
@@ -582,6 +588,7 @@ export default function App() {
           s.setWorld([forms[from], forms[to]].includes('portals') ? pins.worlds * (WORLD_TINTS.length - 1) : -1);
           s.setHeroScroll(Math.min(1, window.scrollY / vh));
           railLinks.forEach((a, i) => a.classList.toggle('on', i === curIdx));
+          if (t > 0.5 || curIdx === from) trackChapter(CHAPTERS[curIdx]?.[1] || forms[curIdx]);
         };
         ScrollTrigger.create({ start: 0, end: 'max', onUpdate: update });
         ScrollTrigger.refresh();
@@ -592,6 +599,7 @@ export default function App() {
     return () => {
       cancelled = true;
       document.removeEventListener('click', onClick);
+      document.removeEventListener('click', onTrackClick);
       killVideos(); killCursor(); mm.revert(); ctx.revert();
       ScrollTrigger.getAll().forEach((t) => t.kill());
       lenis?.destroy(); scene?.dispose();

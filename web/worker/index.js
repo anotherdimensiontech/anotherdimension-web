@@ -1,5 +1,6 @@
 // anotherdimension.tech Worker: serves the static site and handles the access form.
 import { founderEmail, foundersApi, deniedPage } from './founders.js';
+import { collect } from './analytics.js';
 // Free-tier only: Workers, static assets, D1, Turnstile. Optional Telegram ping (free).
 
 const MAX_BODY = 8 * 1024;
@@ -103,6 +104,11 @@ async function handleInquiry(request, env, ctx) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    // One canonical address: anotherdimension.tech -> www.anotherdimension.tech
+    if (url.hostname === 'anotherdimension.tech') { url.hostname = 'www.anotherdimension.tech'; return Response.redirect(url.toString(), 301); }
+    if (url.pathname === '/api/collect') {
+      try { return await collect(request, env); } catch (err) { console.error('collect failed', err); return new Response(null, { status: 204 }); }
+    }
     if (url.pathname === '/api/inquiry') {
       try {
         return await handleInquiry(request, env, ctx);

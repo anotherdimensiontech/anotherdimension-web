@@ -14,7 +14,7 @@
       "binding": "DB",
       "database_name": "adt",
       // Filled in after `npx wrangler d1 create adt`.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "c89f2f0b-6e47-413f-a14d-effe828be0d8",
       "migrations_dir": "migrations"
     }
   ],

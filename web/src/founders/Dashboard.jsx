@@ -484,9 +484,138 @@ function Vault({ me }) {
   );
 }
 
+// ---------- Analytics ----------
+const CHAPTER_ORDER = ['Intro', 'Perspective', 'Domains', 'Dimensions', 'Worlds', 'F&B', 'Tech', 'Artists', 'Work', 'Season', 'House', 'Access'];
+const SOCIAL = [['Instagram', 'Followers, reach, story views'], ['Facebook', 'Page reach, event responses'], ['YouTube', 'Views, watch time, subscribers'], ['X', 'Impressions, engagement'], ['LinkedIn', 'Followers, post impressions']];
+const pct = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : '—');
+
+function VisitorsChart({ daily, since, days }) {
+  const [hover, setHover] = useState(null);
+  // fill missing days with zero so the line is continuous
+  const byDay = Object.fromEntries(daily.map((d) => [d.day, d]));
+  const series = Array.from({ length: days }, (_, i) => {
+    const day = new Date(new Date(`${since}T00:00:00Z`).getTime() + i * 864e5).toISOString().slice(0, 10);
+    return { day, visitors: byDay[day]?.visitors || 0, views: byDay[day]?.views || 0 };
+  });
+  const W = 760, H = 220, P = { l: 36, r: 12, t: 14, b: 26 };
+  const max = Math.max(4, ...series.map((s) => s.visitors));
+  const top = Math.ceil(max / 4) * 4;
+  const x = (i) => P.l + (i / Math.max(1, series.length - 1)) * (W - P.l - P.r);
+  const y = (v) => P.t + (1 - v / top) * (H - P.t - P.b);
+  const line = series.map((s, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(s.visitors).toFixed(1)}`).join(' ');
+  const area = `${line} L${x(series.length - 1)},${y(0)} L${x(0)},${y(0)} Z`;
+  const ticks = [0, top / 4, top / 2, (3 * top) / 4, top];
+  const step = Math.max(1, Math.ceil(series.length / 6));
+  return (
+    <div className="chart" onMouseLeave={() => setHover(null)}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Visitors per day"
+        onMouseMove={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          const px = ((e.clientX - r.left) / r.width) * W;
+          const i = Math.round(((px - P.l) / (W - P.l - P.r)) * (series.length - 1));
+          setHover(Math.max(0, Math.min(series.length - 1, i)));
+        }}>
+        <defs><linearGradient id="va" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#338ced" stopOpacity="0.35" /><stop offset="1" stopColor="#338ced" stopOpacity="0" /></linearGradient></defs>
+        {ticks.map((t) => <g key={t}><line x1={P.l} x2={W - P.r} y1={y(t)} y2={y(t)} className="grid" /><text x={P.l - 8} y={y(t) + 4} className="tick" textAnchor="end">{t}</text></g>)}
+        {series.map((s, i) => (i % step === 0 || i === series.length - 1) && <text key={s.day} x={x(i)} y={H - 6} className="tick" textAnchor={i === series.length - 1 ? 'end' : i === 0 ? 'start' : 'middle'}>{s.day.slice(5)}</text>)}
+        <path d={area} fill="url(#va)" />
+        <path d={line} className="line" />
+        {hover !== null && <g><line x1={x(hover)} x2={x(hover)} y1={P.t} y2={H - P.b} className="cross" /><circle cx={x(hover)} cy={y(series[hover].visitors)} r="4.5" className="dot" /></g>}
+      </svg>
+      {hover !== null && (
+        <div className="chart-tip" style={{ left: `${(x(hover) / W) * 100}%` }}>
+          <b>{fmtDate(series[hover].day)}</b><span>{series[hover].visitors} visitors</span><span>{series[hover].views} page views</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RankList({ title, rows, total, empty = 'No data yet.' }) {
+  const max = Math.max(1, ...rows.map((r) => r.n));
+  return (
+    <div className="card">
+      <div className="card-head"><h2>{title}</h2></div>
+      {rows.length === 0 ? <p className="muted pad">{empty}</p> : (
+        <ul className="rank">
+          {rows.map((r) => (
+            <li key={r.name}>
+              <span className="rank-bar" style={{ width: `${(r.n / max) * 100}%` }} />
+              <span className="rank-name">{r.name}</span>
+              <span className="rank-n">{r.n}{total ? <em> · {pct(r.n, total)}</em> : null}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Analytics() {
+  const [days, setDays] = useState(30);
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState('');
+  useEffect(() => { setD(null); api(`/analytics?days=${days}`).then(setD).catch((e) => setErr(e.message)); }, [days]);
+  if (!d) return <p className="muted">{err || 'Loading…'}</p>;
+  const t = d.totals || {};
+  const sessions = t.sessions || 0;
+  const funnel = CHAPTER_ORDER.map((c) => ({ name: c, n: d.funnel.find((f) => f.chapter === c)?.sessions || 0 }));
+  const top = Math.max(1, funnel[0].n, sessions);
+  return (
+    <>
+      <div className="filters">
+        {[7, 30, 90].map((n) => <button key={n} type="button" className={`chip ${days === n ? 'on' : ''}`} onClick={() => setDays(n)}>Last {n} days</button>)}
+        <span className="live"><span className="live-dot" />{d.live} on the site now</span>
+      </div>
+      <div className="tiles">
+        <Tile label="Visitors" value={t.visitors || 0} sub={`${t.views || 0} page views`} tone="hero" />
+        <Tile label="Sessions" value={sessions} />
+        <Tile label="Entered the site" value={t.entered || 0} sub={pct(t.entered || 0, sessions) + ' of sessions'} />
+        <Tile label="Chose sound" value={t.withSound || 0} sub={pct(t.withSound || 0, t.entered || 0) + ' of entries'} />
+        <Tile label="Reached Access" value={funnel[funnel.length - 1].n} sub={pct(funnel[funnel.length - 1].n, sessions) + ' of sessions'} />
+        <Tile label="Form requests" value={t.forms || 0} sub={pct(t.forms || 0, sessions) + ' conversion'} />
+      </div>
+      <div className="card chart-card">
+        <div className="card-head"><h2>Visitors per day</h2><span className="count">{d.since} → today</span></div>
+        <VisitorsChart daily={d.daily} since={d.since} days={d.days} />
+      </div>
+      <div className="grid-2">
+        <div className="card">
+          <div className="card-head"><h2>How far people scroll</h2><span className="count">sessions reaching each chapter</span></div>
+          <ul className="funnel">
+            {funnel.map((f) => (
+              <li key={f.name}>
+                <span className="f-name">{f.name}</span>
+                <span className="f-track"><span className="f-bar" style={{ width: `${(f.n / top) * 100}%` }} /></span>
+                <span className="f-n">{f.n} <em>{pct(f.n, top)}</em></span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <RankList title="Where visitors come from" rows={d.refs} total={sessions} empty="No visits yet. Share the link to start." />
+      </div>
+      <div className="grid-3">
+        <RankList title="Countries" rows={d.countries} total={sessions} />
+        <RankList title="Devices" rows={d.devices} total={sessions} />
+        <RankList title="Browsers" rows={d.browsers} total={sessions} />
+      </div>
+      <div className="grid-2">
+        <RankList title="Campaign links (UTM)" rows={d.utm} empty="Add ?utm_source=instagram&utm_campaign=early-event to links you share to see them here." />
+        <div className="card">
+          <div className="card-head"><h2>Social media</h2><span className="count">coming next</span></div>
+          <ul className="social-list">
+            {SOCIAL.map(([n, what]) => <li key={n}><b>{n}</b><span className="muted">{what}</span><span className="pill st-todo"><i aria-hidden="true">○</i>Not connected</span></li>)}
+          </ul>
+        </div>
+      </div>
+      <p className="muted small">Cookieless and privacy-first: no cookies, no IP addresses, no personal data. Visitors are counted with a one-way code that changes every day.</p>
+    </>
+  );
+}
+
 // ---------- Shell ----------
 const VIEWS = [
-  ['overview', 'Overview'], ['tracker', 'Tracker'], ['roadmap', 'Roadmap'], ['inbox', 'Inbox'],
+  ['overview', 'Overview'], ['analytics', 'Analytics'], ['tracker', 'Tracker'], ['roadmap', 'Roadmap'], ['inbox', 'Inbox'],
   ['agents', 'Agents'], ['approvals', 'Approvals'], ['changelog', 'Change log'], ['vault', 'Vault'],
 ];
 
@@ -545,6 +674,7 @@ export default function Dashboard() {
         </header>
         {err && <p className="error">{err}</p>}
         {view === 'overview' && <Overview data={overview} items={items} onOpen={setOpen} go={setView} />}
+        {view === 'analytics' && <Analytics />}
         {view === 'tracker' && <Tracker items={items} today={today} onOpen={setOpen} />}
         {view === 'roadmap' && <Roadmap items={items} today={today} onOpen={setOpen} />}
         {view === 'inbox' && <Inbox />}

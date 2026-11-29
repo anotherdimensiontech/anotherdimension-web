@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ENQUIRY_TYPES, EMAILS, LEGAL_NAME } from './content.js';
+import { track } from './analytics.js';
 
 // Cloudflare Turnstile is used only when a site key is configured at build time.
 const TURNSTILE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY;
@@ -63,6 +64,7 @@ export default function AccessForm() {
       const body = await res.json().catch(() => ({}));
       if (!res.ok || !body.ok) throw new Error(body.error || 'Something went wrong.');
       form.reset();
+      track('form', tab === 'guestlist' ? 'guestlist' : data.enquiry || 'business');
       setStatus({ state: 'done', msg: tab === 'guestlist'
         ? 'Received. If it’s a fit, you’ll hear from us personally before the first date is announced.'
         : 'Received. One of the founders will reply within two working days.' });
