@@ -41,12 +41,7 @@ _Sources:_
 ### Legal status snapshot (26 Nov 2026)
 - ✅ Name approved (25 Nov).
 - ✅ Domain and mailboxes live.
-- ⏳ **FiLLiP incorporation:** to be filed before Sat 28 Nov. It is blocked on:
-  - Nonidh's email
-  - his signature on white paper
-  - a 2-month bank statement (he needs a new savings account with a ₹100–200 transaction)
-  - a separate LLP email and mobile
-  - confirmation of the registered-office address (Manpreet's Alaknanda home, or WLB's virtual office)
+- ✅ **FiLLiP incorporation filed** on Sat 28 Nov 2026. ⏳ Awaiting MCA approval: Certificate of Incorporation with LLPIN, PAN and TAN.
 - ⏳ After incorporation: LLP Agreement (within 30 days), PAN/TAN, then GST → MSME → bank name update → Startup India → trademarks.
 
 ## 2. Brand identity (approved by all founders)
@@ -193,7 +188,7 @@ The Designated Partners decide. Vaibhav architects, coordinates and advises.
 - Accounts & GST Compliance
 
 ## 6. Open items
-1. **Incorporation:** collect Nonidh's documents and file FiLLiP by 28 Nov.
+1. ~~**Incorporation filing:**~~ Filed 28 Nov 2026. Now: watch for the COI/LLPIN, then file the LLP Agreement within 30 days.
 2. **Registered office:** Alaknanda home or WLB virtual office?
 3. **₹1,000 crore target:** revenue, GMV or valuation? Guruji OS needs the metric to set monthly milestones.
 4. ~~**Card sub-line:**~~ Resolved 29 Nov: "GLOBAL LLP" retired; legal name is ANOTHER DIMENSION TECH LLP.
